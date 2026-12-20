@@ -55,7 +55,9 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
 - Optik: Windows-11-Stil, flach, filigran; neben WLAN/Lautstärke/OneDrive dürfen Symbole nicht klobig wirken
 
 ## Offen / Ideen
-- Release 1.0.0: Andi testet noch auf dem Laptop (150 % Skalierung); danach GitHub-Repo anlegen, pushen, Tag `v1.0.0`
+- GitHub: https://github.com/xandi2072/av-tray-controller – Push von UGDEV über Deploy-Key (`~/.ssh/github_av_tray`,
+  SSH-Alias `github-avtray`, Remote `origin`). Push auf `main` = Build (Artefakt), Tag `v*` = öffentliches Release
+- Release 1.0.0: Andi testet noch auf dem Laptop (150 % Skalierung); danach CHANGELOG-Datum setzen, Tag `v1.0.0` pushen
 - Kompaktes Menü ist noch das Windows-Menü (`ContextMenuStrip` mit eigenem Renderer) – eigenes gezeichnetes Menü wäre schöner
 - Installer und EXE sind nicht signiert (SmartScreen-Warnung)
 - Schrägstrich beim Kamera-aus-Symbol ist selbst gezeichnet (kein Glyph in der Symbolschrift)
