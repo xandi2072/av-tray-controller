@@ -3717,8 +3717,18 @@ namespace AVTrayController
         // Abschnittsüberschrift im Menü (z. B. "Wiedergabegerät" über der Geräteliste)
         public const string HeaderTag = "header";
 
+        // Drag & Drop im Sets-Untermenü: Einfügestrich über DropBefore bzw. unter DropAfter
+        public static ToolStripItem DropBefore, DropAfter;
+
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
+            if (e.Item == DropBefore || e.Item == DropAfter)
+            {
+                float u = Dpi.F, y = e.Item == DropBefore ? 0 : e.Item.Height - 3 * u;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Palette.Round(new RectangleF(Dpi.S(4), y, e.Item.Width - 2 * Dpi.S(4), 3 * u), 1.5f * u))
+                using (var b = new SolidBrush(Palette.Accent)) e.Graphics.FillPath(b, p);
+            }
             var mi = e.Item as ToolStripMenuItem;
             bool chosen = mi != null && ChoiceTag.Equals(mi.Tag) && mi.Checked;
             bool hot = e.Item.Selected && e.Item.Enabled;
@@ -5678,6 +5688,7 @@ namespace AVTrayController
             soundItem = MakeSwitch(Commands.SoundToggle);
             camItem = MakeSwitch(Commands.CamToggle);
             setsMenu = MakeSubmenu(FillSetMenu);
+            AttachSetReorder(setsMenu);
             camMenu = MakeSubmenu(FillCameraMenu);
             settingsItem = new ToolStripMenuItem("", null, (s, e) => ShowSettings());
             quitItem = new ToolStripMenuItem("", null, (s, e) => Quit());
@@ -5700,7 +5711,7 @@ namespace AVTrayController
             menu.ItemClicked += (s, e) => keepOpen = ModernRenderer.SwitchTag.Equals(e.ClickedItem.Tag);
             menu.Closing += (s, e) =>
             {
-                if (keepOpen && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
+                if ((keepOpen || setDragging) && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
                 keepOpen = false;
             };
             menu.Opening += (s, e) =>
@@ -6540,6 +6551,88 @@ namespace AVTrayController
             }
         }
 
+        // ---------- Sets im kompakten Menü per Drag & Drop sortieren ----------
+        const string SetItemPrefix = "set:";
+        bool setDragging;
+
+        void AttachSetReorder(ToolStripMenuItem menu)
+        {
+            var dd = menu.DropDown;
+            ToolStripItem press = null;
+            int pressY = 0;
+            Func<List<ToolStripItem>> setItems = () =>
+            {
+                var list = new List<ToolStripItem>();
+                foreach (ToolStripItem i in dd.Items) if (i.Name != null && i.Name.StartsWith(SetItemPrefix)) list.Add(i);
+                return list;
+            };
+            Action reset = () =>
+            {
+                press = null;
+                ModernRenderer.DropBefore = ModernRenderer.DropAfter = null;
+                dd.Cursor = Cursors.Default;
+            };
+            dd.MouseDown += (s, e) =>
+            {
+                var it = dd.GetItemAt(e.Location);
+                press = e.Button == MouseButtons.Left && it != null && it.Name != null && it.Name.StartsWith(SetItemPrefix) ? it : null;
+                pressY = e.Y;
+            };
+            dd.MouseMove += (s, e) =>
+            {
+                if (press == null || e.Button != MouseButtons.Left) return;
+                var items = setItems();
+                if (items.Count < 2) return;
+                if (!setDragging && Math.Abs(e.Y - pressY) > SystemInformation.DragSize.Height)
+                {
+                    setDragging = true;
+                    dd.Cursor = Cursors.SizeNS;
+                }
+                if (!setDragging) return;
+                // Einfügestelle: vor dem ersten Eintrag, dessen Mitte unter der Maus liegt – sonst hinter den letzten
+                ToolStripItem before = null;
+                foreach (var it in items) if (e.Y < it.Bounds.Top + it.Bounds.Height / 2) { before = it; break; }
+                ToolStripItem after = before == null ? items[items.Count - 1] : null;
+                if (ModernRenderer.DropBefore != before || ModernRenderer.DropAfter != after)
+                {
+                    ModernRenderer.DropBefore = before;
+                    ModernRenderer.DropAfter = after;
+                    dd.Invalidate();
+                }
+            };
+            dd.MouseUp += (s, e) =>
+            {
+                if (!setDragging) { reset(); return; }
+                var names = setItems().ConvertAll(i => i.Name.Substring(SetItemPrefix.Length));
+                string moving = press != null ? press.Name.Substring(SetItemPrefix.Length) : null;
+                var before = ModernRenderer.DropBefore;
+                reset();
+                if (moving != null)
+                {
+                    int from = names.IndexOf(moving);
+                    int to = before != null ? names.IndexOf(before.Name.Substring(SetItemPrefix.Length)) : names.Count;
+                    if (to > from) to--;
+                    if (from >= 0 && to >= 0 && to != from)
+                    {
+                        names.RemoveAt(from);
+                        names.Insert(to, moving);
+                        Profiles.SetOrder(names);
+                    }
+                }
+                // Untermenü neu aufbauen und offen lassen; Klick-Sperre erst danach lösen
+                dd.BeginInvoke((Action)(() =>
+                {
+                    menu.DropDownItems.Clear();
+                    FillSetMenu(menu);
+                    setDragging = false;
+                }));
+            };
+            // das Loslassen nach dem Ziehen schließt das Menü nicht
+            dd.Closing += (s, e) => { if (setDragging && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true; };
+            // Sicherheitsnetz: beim Schließen immer zurücksetzen, damit Klicks nie dauerhaft gesperrt bleiben
+            dd.Closed += (s, e) => { setDragging = false; reset(); };
+        }
+
         void FillSetMenu(ToolStripMenuItem menu)
         {
             var sets = Profiles.Load();
@@ -6552,11 +6645,12 @@ namespace AVTrayController
                 var lines = p.Commands.ConvertAll(x => x.Label);
                 var item = new ToolStripMenuItem(Esc(p.Name))
                 {
+                    Name = SetItemPrefix + p.Name,   // für Drag & Drop
                     Checked = p.Name == last,
                     Tag = ModernRenderer.ChoiceTag,
                     ToolTipText = lines.Count == 0 ? L.T("menu.setEmpty") : string.Join("\n", lines.ToArray())
                 };
-                item.Click += (s, e) => RunSetByName(name);
+                item.Click += (s, e) => { if (!setDragging) RunSetByName(name); };   // Loslassen nach Ziehen ist kein Klick
                 menu.DropDownItems.Add(item);
             }
             menu.DropDownItems.Add(new ToolStripSeparator());
