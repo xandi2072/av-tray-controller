@@ -3178,6 +3178,8 @@ namespace AVTrayController
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
         [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
         [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
@@ -3333,6 +3335,10 @@ namespace AVTrayController
             start = DateTime.Now;
             Apply(shown ? (byte)255 : (byte)0);
             if (!shown) { ShowWindow(Handle, 4 /* SW_SHOWNOACTIVATE */); shown = true; }
+            // bei jeder Meldung ganz nach vorne – auch vor andere "immer oben"-Fenster (Panel, Teams …),
+            // ohne den Fokus zu nehmen. ShowWindow allein lässt das Fenster an seiner alten Stelle der Reihenfolge.
+            SetWindowPos(Handle, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0,
+                0x0001 | 0x0002 | 0x0010 /* SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE */);
             anim.Start();
         }
 

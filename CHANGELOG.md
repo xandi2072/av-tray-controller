@@ -24,7 +24,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Strg+Alt+M frei belegbar
 
 ### Statusmeldungen
-- Dezente Einblendung am Bildschirm, folgt Hell/Dunkel
+- Dezente Einblendung am Bildschirm, immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
 - Position (oben/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige (bei Sets jeder Schritt in einer Zeile) einstellbar
 
 ### Kameras
