@@ -15,12 +15,12 @@
 - **Schnelleinstellungen-Panel** per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, Geräteauswahl, Lautstärke, Sets mit einem Klick – alternativ ein kompaktes Menü
 - **Alles aus / alles an** und **Kameras + Mikrofone** mit einem Klick
 - **Geräte wählen**: Kamera, Wiedergabegerät und Mikrofon – als Liste (ein Klick) oder zum Aufklappen
-- **Lautstärke** für Wiedergabe und Mikrofon
+- **Lautstärke** für Wiedergabe und Mikrofon, auf Wunsch mit Ton beim Einstellen
 - **Sets**: eigene Befehlslisten, z. B. „Headset + Webcam, Mikros an, Lautsprecher stumm“
 - **Linksklick je Symbol und Strg+Alt+M** mit beliebigen Befehlslisten belegen
 - **Tooltip am App-Symbol** mit aktuellen Geräten, Lautstärke und aktivem Set
 - **Statusmeldungen** am Bildschirm – Position, Größe, Anzeigedauer und Ausführlichkeit einstellbar
-- **Symbolstil** wie Windows oder in der Windows-Akzentfarbe
+- **Symbolstil** wie Windows oder farbig – Windows-Akzentfarbe oder eigene Farbe, mit Verlauf oder Glanz
 - **Hell-/Dunkelmodus** wie Windows oder fest eingestellt
 - **Kamerasteuerung abschaltbar** – für Rechner ohne Admin-Rechte
 - **Deutsch und Englisch** – weitere Sprachen über einfache Sprachdateien
@@ -66,6 +66,7 @@ Rechtsklick → **Einstellungen…**
 | Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü |
 | Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile) |
 | Start | mit Windows starten |
+| Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 | Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) |
 
 **Symbole & Klicks**
@@ -74,7 +75,8 @@ Rechtsklick → **Einstellungen…**
 |---|---|
 | Symbole in der Taskleiste | Kamera, Ton, Mikrofon einzeln ein/aus, Linksklick je Symbol belegen |
 | Anleitung zum Anordnen | Hinweisfenster „Symbole in die Taskleiste holen“ an/aus |
-| Symbolstil | wie Windows oder in Akzentfarbe (Windows-Akzentfarbe mit Verlauf) |
+| Symbolstil | wie Windows oder farbig (einfarbig, mit Verlauf, mit Glanz, mit starkem Glanz) |
+| Farbe | Windows-Akzentfarbe, Vorgaben (Türkis, Blau, Violett …) oder eigene Farbe – wird für helle/dunkle Taskleiste automatisch lesbar gehalten |
 | Live-Warnung | roter Punkt an/aus · Statusmeldung bei Nutzungsbeginn an/aus |
 | Tastenkürzel | Befehle für Strg+Alt+M |
 

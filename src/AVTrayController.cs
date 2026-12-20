@@ -773,6 +773,16 @@ namespace AVTrayController
             set { Put("CameraControl", value ? "1" : "0"); }
         }
 
+        // Ton beim Ändern der Wiedergabe-Lautstärke im Panel: aus / Windows-Signalton / eigener kurzer "Plopp"
+        public const string VolumeSoundOff = "off", VolumeSoundWindows = "windows", VolumeSoundPop = "pop";
+        public static readonly string[] VolumeSounds = { VolumeSoundOff, VolumeSoundWindows, VolumeSoundPop };
+
+        public static string VolumeSound
+        {
+            get { string v = Get("VolumeSound", VolumeSoundWindows); return Array.IndexOf(VolumeSounds, v) >= 0 ? v : VolumeSoundWindows; }
+            set { Put("VolumeSound", value); }
+        }
+
         // Geräteauswahl in Menü und Panel: true = als Liste (ein Klick), false = zum Aufklappen (Untermenü / Auswahlfeld)
         public static bool DeviceLists
         {
@@ -1445,9 +1455,13 @@ namespace AVTrayController
         int value;
         public int Minimum = 0, Maximum = 100;
         public event EventHandler ValueChanged;
+        // Wert festgelegt: Maus losgelassen, Mausrad oder Taste (nicht bei jedem Schritt während des Ziehens)
+        public event EventHandler ValueCommitted;
         public bool Dragging { get; private set; }
 
         public ModernSlider() { Size = new Size(280, 28); }
+
+        void Commit() { if (ValueCommitted != null) ValueCommitted(this, EventArgs.Empty); }
 
         public int Value
         {
@@ -1500,15 +1514,17 @@ namespace AVTrayController
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            bool was = Dragging;
             Dragging = false;
             Capture = false;
             Invalidate();
+            if (was) Commit();
             base.OnMouseUp(e);
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            if (Enabled) Value += Math.Sign(e.Delta) * 2;
+            if (Enabled) { Value += Math.Sign(e.Delta) * 2; Commit(); }
             base.OnMouseWheel(e);
         }
 
@@ -1523,6 +1539,8 @@ namespace AVTrayController
             else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Up) Value += 1;
             else if (e.KeyCode == Keys.PageDown) Value -= 10;
             else if (e.KeyCode == Keys.PageUp) Value += 10;
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Down || e.KeyCode == Keys.Right || e.KeyCode == Keys.Up ||
+                e.KeyCode == Keys.PageDown || e.KeyCode == Keys.PageUp) Commit();
             base.OnKeyDown(e);
         }
 
@@ -2283,8 +2301,19 @@ namespace AVTrayController
             gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
 
             p.Controls.Add(Header(L.T("settings.startup"), 16, gy));
-            var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = W - 32 };
+            var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = Col };
             p.Controls.Add(auto);
+            // rechts daneben: Ton beim Ändern der Lautstärke
+            p.Controls.Add(Header(L.T("settings.volumeSound"), Col2, gy));
+            var volumeSound = new ModernDropDown { Location = new Point(Col2, gy + 28), Width = Col };
+            volumeSound.SetItems(new[] { L.T("settings.volumeSound.off"), L.T("settings.volumeSound.windows"), L.T("settings.volumeSound.pop") },
+                Math.Max(0, Array.IndexOf(Settings.VolumeSounds, Settings.VolumeSound)));
+            p.Controls.Add(volumeSound);
+            volumeSound.SelectedIndexChanged += (s, e) =>
+            {
+                Settings.VolumeSound = Settings.VolumeSounds[volumeSound.SelectedIndex];
+                VolumeFeedback.Play();   // gleich anhören
+            };
             gy += 72;
 
             // Kameras: Steuerung an/aus (braucht Admin-Rechte); Admin-Start gehört nur hierher
@@ -2374,20 +2403,50 @@ namespace AVTrayController
 
             y += 16;
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
+            // Symbolstil: 0 = wie Windows, 1–4 = farbig mit Effekt (einfarbig, Verlauf, Glanz, starker Glanz)
             var iconStyle = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
-            iconStyle.SetItems(new[] { L.T("settings.iconStyle.windows"), L.T("settings.iconStyle.color") },
-                Math.Max(0, Array.IndexOf(TrayIcons.Looks, TrayIcons.Look)));
+            iconStyle.SetItems(new[] { L.T("settings.iconStyle.windows"), L.T("settings.iconStyle.flat"), L.T("settings.iconStyle.gradient"),
+                                       L.T("settings.iconStyle.gloss"), L.T("settings.iconStyle.glossStrong") },
+                TrayIcons.Colored ? 1 + Math.Max(0, Array.IndexOf(TrayIcons.Effects, TrayIcons.Effect)) : 0);
             p.Controls.Add(iconStyle);
-            p.Controls.Add(new Label
+            p.Controls.Add(Header(L.T("settings.iconColor"), Col2, y));
+            var iconColor = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
+            p.Controls.Add(iconColor);
+            Action fillColors = () =>
             {
-                Text = L.T("settings.iconStyle.hint"), Tag = "dim", AutoSize = false, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft,
-                Location = new Point(Col2, y + 28), Size = new Size(Col, 32)
-            });
-            iconStyle.SelectedIndexChanged += (s, e) =>
+                var names = new List<string>();
+                foreach (var k2 in TrayIcons.ColorPresetKeys) names.Add(L.T("settings.iconColor." + k2));
+                string cur = TrayIcons.ColorSetting;
+                int idx = Array.IndexOf(TrayIcons.ColorPresets, cur);
+                names.Add(idx < 0 ? L.T("settings.iconColor.customValue", cur) : L.T("settings.iconColor.custom"));
+                iconColor.SetItems(names, idx < 0 ? names.Count - 1 : idx);
+                iconColor.Enabled = TrayIcons.Colored;
+            };
+            fillColors();
+            Action iconsChanged = () =>
             {
-                TrayIcons.Look = TrayIcons.Looks[iconStyle.SelectedIndex];
                 if (onIconsChanged != null) onIconsChanged();
                 pageIcons.Invalidate(true);   // Symbol-Vorschau oben neu zeichnen
+            };
+            iconStyle.SelectedIndexChanged += (s, e) =>
+            {
+                int i = iconStyle.SelectedIndex;
+                TrayIcons.Look = i == 0 ? TrayIcons.LookWindows : TrayIcons.LookColor;
+                if (i > 0) TrayIcons.Effect = TrayIcons.Effects[i - 1];
+                iconColor.Enabled = i > 0;
+                iconColor.Invalidate();
+                iconsChanged();
+            };
+            iconColor.SelectedIndexChanged += (s, e) =>
+            {
+                int i = iconColor.SelectedIndex;
+                if (i < TrayIcons.ColorPresets.Length) TrayIcons.ColorSetting = TrayIcons.ColorPresets[i];
+                else
+                    using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = TrayIcons.IconColor })
+                        if (dlg.ShowDialog(this) == DialogResult.OK)
+                            TrayIcons.ColorSetting = "#" + dlg.Color.R.ToString("X2") + dlg.Color.G.ToString("X2") + dlg.Color.B.ToString("X2");
+                fillColors();   // auch bei Abbruch: Auswahl wieder auf die gespeicherte Farbe
+                iconsChanged();
             };
             y += 80;
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
@@ -3914,6 +3973,7 @@ namespace AVTrayController
                 if (i >= 0 && i < cams.Count) RunAndRefresh(new List<Command> { new Command(Commands.CamUse, cams[i].Id, cams[i].Name) });
             };
             slPlayback.ValueChanged += (s, e) => SetVolume(EDataFlow.eRender, slPlayback, pctPlayback);
+            slPlayback.ValueCommitted += (s, e) => VolumeFeedback.Play();   // erst nach dem Einstellen – in der neuen Lautstärke
             slMic.ValueChanged += (s, e) => SetVolume(EDataFlow.eCapture, slMic, pctMic);
             chips.ChipClicked += name => { runSet(name); RefreshState(true); };
             chips.EditClicked += () => { Hide(); editSets(Profiles.LastApplied); };
@@ -4174,6 +4234,53 @@ namespace AVTrayController
         }
     }
 
+    // Rückmeldeton beim Ändern der Lautstärke (wie bei Windows). Der "Plopp" wird im Programm berechnet –
+    // keine fremde Tondatei: kurzer Sinus mit fallender Tonhöhe und schnellem Ausklingen.
+    static class VolumeFeedback
+    {
+        static System.Media.SoundPlayer pop;
+        static DateTime last = DateTime.MinValue;
+
+        public static void Play() { Play(Settings.VolumeSound); }
+
+        public static void Play(string mode)
+        {
+            if (mode == Settings.VolumeSoundOff) return;
+            if ((DateTime.Now - last).TotalMilliseconds < 120) return;   // Mausrad: nicht jeden Schritt
+            last = DateTime.Now;
+            try
+            {
+                if (mode == Settings.VolumeSoundWindows) { System.Media.SystemSounds.Beep.Play(); return; }
+                if (pop == null) pop = new System.Media.SoundPlayer(new MemoryStream(MakePop()));
+                pop.Play();   // asynchron
+            }
+            catch (Exception) { }
+        }
+
+        static byte[] MakePop()
+        {
+            const int rate = 44100;
+            int n = rate * 70 / 1000;   // 70 ms
+            var ms = new MemoryStream();
+            var w = new BinaryWriter(ms);
+            w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + n * 2); w.Write(Encoding.ASCII.GetBytes("WAVE"));
+            w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)1);
+            w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+            w.Write(Encoding.ASCII.GetBytes("data")); w.Write(n * 2);
+            double phase = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = i / (double)rate;
+                double f = 520 + 480 * Math.Exp(-t / 0.012);                     // Tonhöhe fällt schnell ab
+                phase += 2 * Math.PI * f / rate;
+                double env = (1 - Math.Exp(-t / 0.0015)) * Math.Exp(-t / 0.016);  // weicher Einsatz, kurzes Ausklingen
+                w.Write((short)(Math.Sin(phase) * env * 0.55 * short.MaxValue));
+            }
+            w.Flush();
+            return ms.ToArray();
+        }
+    }
+
     // Autostart über den Run-Schlüssel der Registry
     static class Autostart
     {
@@ -4258,6 +4365,38 @@ namespace AVTrayController
         }
 
         public static bool Colored { get { return Look == LookColor; } }
+
+        // Farbiger Stil: Effekt (einfarbig, Verlauf, Glanz, starker Glanz) und Farbe ("accent" = Windows-Akzentfarbe oder #RRGGBB)
+        public const string EffectFlat = "flat", EffectGradient = "gradient", EffectGloss = "gloss", EffectGlossStrong = "glossStrong";
+        public static readonly string[] Effects = { EffectFlat, EffectGradient, EffectGloss, EffectGlossStrong };
+
+        public static string Effect
+        {
+            get { string v = Settings.Get("IconEffect", EffectGloss); return Array.IndexOf(Effects, v) >= 0 ? v : EffectGloss; }
+            set { Settings.Put("IconEffect", value); }
+        }
+
+        public const string ColorAccent = "accent";
+        // Vorgaben: mittlere Töne, die Helligkeit wird je nach Taskleiste ohnehin angepasst
+        public static readonly string[] ColorPresets = { ColorAccent, "#00A3A3", "#2F6FDB", "#8B5CF6", "#E0479E", "#E5484D", "#F08C1A", "#2FA84F", "#8A8F98" };
+        public static readonly string[] ColorPresetKeys = { "accent", "teal", "blue", "violet", "pink", "red", "orange", "green", "gray" };
+
+        public static string ColorSetting
+        {
+            get { return Settings.Get("IconColor", ColorAccent); }
+            set { Settings.Put("IconColor", value); }
+        }
+
+        public static Color IconColor
+        {
+            get
+            {
+                string v = ColorSetting;
+                if (v != null && v.Length == 7 && v[0] == '#')
+                    try { return ColorTranslator.FromHtml(v); } catch (Exception) { }
+                return Palette.AccentFor(false);   // Windows-Akzentfarbe, folgt Änderungen in Windows
+            }
+        }
 
         public static bool LiveWarning
         {
@@ -4541,7 +4680,7 @@ namespace AVTrayController
             bool dark = TaskbarDark;
             bool colored = TrayIcons.Colored;
             string key = kind + "|" + on + "|" + live + "|" + level + "|" + dark + "|" + size + "|" +
-                         (colored ? Palette.AccentFor(dark).ToArgb().ToString() : "-");
+                         (colored ? TrayIcons.IconColor.ToArgb() + "|" + TrayIcons.Effect : "-");
             Icon icon;
             if (cache.TryGetValue(key, out icon)) return icon;
             using (var bmp = Render(kind, on, live, dark, size, level))
@@ -4591,20 +4730,31 @@ namespace AVTrayController
             return bmp;
         }
 
-        // Deckkraft bleibt, Farbe wird je Zeile aus dem Verlauf genommen.
-        // Dunkle Taskleiste "glossy": obere Hälfte hell (Glanz), kurzer Übergang, untere Hälfte satt.
-        // Helle Taskleiste: kein Glanz (hell auf hell wirkt blass und fransig), nur ruhiger Verlauf
-        // von der Akzentfarbe zu einer dunkleren Akzentfarbe – überall gut lesbar.
+        // Gewählte Farbe an die Taskleiste anpassen, damit sie lesbar bleibt: auf dunkler Taskleiste mindestens
+        // mittelhell, auf heller höchstens dunkel (gemessen an der wahrgenommenen Helligkeit)
+        static Color Adapt(Color c, bool dark)
+        {
+            float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
+            if (dark && lum < 0.50f) return Palette.Mix(c, Color.White, (0.50f - lum) / (1f - lum));
+            if (!dark && lum > 0.25f) return Palette.Mix(c, Color.Black, 1f - 0.25f / lum);
+            return c;
+        }
+
+        // Farbe je Zeile (t = 0 oben … 1 unten) nach gewähltem Effekt.
+        // Glanz nur auf dunkler Taskleiste – auf heller wirkt hell auf hell blass und fransig, dort ruhiger Verlauf.
         static Color GlossAt(bool dark, float t)
         {
-            Color raw = Palette.AccentFor(false);   // Akzentfarbe unverändert
-            if (!dark)
-                // deutlich abgedunkelt: mittelhelle Akzentfarben (z. B. Türkis) sind sonst auf hellem Grund zu flau
-                return Palette.Mix(Palette.Mix(raw, Color.Black, 0.30f), Palette.Mix(raw, Color.Black, 0.55f), t);
-            Color b = Palette.Mix(raw, Color.White, 0.22f);   // etwas heller, aber satt
-            Color a0 = Palette.Mix(b, Color.White, 0.62f);    // Glanz oben
-            Color a1 = Palette.Mix(b, Color.White, 0.32f);    // Glanz unten
-            Color b1 = Palette.Mix(b, Color.Black, 0.12f);    // ganz unten
+            Color b = Adapt(TrayIcons.IconColor, dark);
+            string fx = TrayIcons.Effect;
+            if (fx == TrayIcons.EffectFlat) return b;
+            bool strong = fx == TrayIcons.EffectGlossStrong;
+            if (!dark || fx == TrayIcons.EffectGradient)
+                return dark
+                    ? Palette.Mix(Palette.Mix(b, Color.White, 0.25f), Palette.Mix(b, Color.Black, 0.15f), t)
+                    : Palette.Mix(Palette.Mix(b, Color.White, strong ? 0.15f : 0.10f), Palette.Mix(b, Color.Black, strong ? 0.40f : 0.30f), t);
+            Color a0 = Palette.Mix(b, Color.White, strong ? 0.62f : 0.42f);   // Glanz oben
+            Color a1 = Palette.Mix(b, Color.White, strong ? 0.32f : 0.20f);   // Glanz unten
+            Color b1 = Palette.Mix(b, Color.Black, strong ? 0.18f : 0.12f);   // ganz unten
             if (t < 0.42f) return Palette.Mix(a0, a1, t / 0.42f);
             if (t < 0.52f) return Palette.Mix(a1, b, (t - 0.42f) / 0.10f);
             return Palette.Mix(b, b1, (t - 0.52f) / 0.48f);

@@ -8,7 +8,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - App-Symbol („AV“) immer sichtbar, Symbole für Kamera, Ton und Mikrofon einzeln einblendbar – in der Reihenfolge Kamera, Ton, Mikrofon
 - Linksklick je Symbol frei belegbar (Standard: App-Symbol öffnet das Schnelleinstellungen-Panel, Geräte-Symbole schalten ihr Gerät aus/an)
 - Symbole in der Windows-Symbolschrift, scharf bei jeder Skalierung, hell/dunkel passend zur Taskleiste; Ton-Symbol zeigt die Lautstärke (0–3 Schallwellen)
-- Symbolstil „Wie Windows“ oder „In Akzentfarbe“ (Windows-Akzentfarbe, auf dunkler Taskleiste mit Glanz-Verlauf)
+- Symbolstil „Wie Windows“ oder farbig: einfarbig, mit Verlauf, mit Glanz oder starkem Glanz; Farbe = Windows-Akzentfarbe, Vorgabe oder eigene Farbe, automatisch lesbar auf heller und dunkler Taskleiste
 - Live-Warnung: roter Punkt, solange eine App Kamera oder Mikrofon benutzt – am jeweiligen Symbol oder am App-Symbol, wenn dieses ausgeblendet ist; optional Statusmeldung bei Nutzungsbeginn
 - Tooltip am App-Symbol mit Nutzung, aktivem Set, Kamera, Wiedergabegerät (mit Lautstärke) und Mikrofon
 - Hinweisfenster beim ersten Start, wie man die Symbole aus dem Überlauf in die Taskleiste holt
@@ -17,6 +17,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Schnelleinstellungen-Panel per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, „Alles aus“, „Kameras + Mikros aus“, Geräteauswahl, Lautstärke für Wiedergabe und Mikrofon, Sets mit einem Klick
 - Alternativ kompaktes Menü mit Schaltern, Geräten und Sets; Untermenüs mit sauberem Abstand und auf Höhe des öffnenden Eintrags, Pfeile bündig mit den Schaltern
 - Geräteauswahl als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü
+- Ton beim Einstellen der Lautstärke im Panel: Windows-Ton oder ein eigener kurzer „Plopp“ (abschaltbar)
 
 ### Befehle, Sets und Tastenkürzel
 - Befehle für Kameras, Ton, Mikrofone, „Alles“ und „Kameras + Mikrofone“: aus, an, umschalten, nächstes Gerät, bestimmtes Gerät, Lautstärke setzen
