@@ -3497,8 +3497,31 @@ namespace AVTrayController
             // Luft über dem ersten und unter dem letzten Eintrag (Padding des Menüs selbst wird ignoriert)
             dd.Opening += (s, e) => ApplyEdgeMargins(dd);
             dd.HandleCreated += (s, e) => RoundCorners(dd.Handle);
+            dd.Opened += (s, e) => SpaceFromParent(dd);
             dd.ItemAdded += (s, e) => StyleItem(e.Item);
             foreach (ToolStripItem i in dd.Items) StyleItem(i);
+        }
+
+        // Untermenüs: kleiner Abstand zum übergeordneten Menü. WinForms setzt sie direkt an dessen Rand –
+        // die beiden Rahmen und die abgerundete Ecke ergeben dann eine doppelte, unsaubere Kante.
+        static void SpaceFromParent(ToolStripDropDown dd)
+        {
+            if (dd.OwnerItem == null || dd.OwnerItem.Owner == null) return;
+            var parent = dd.OwnerItem.Owner;
+            if (!(parent is ToolStripDropDown)) return;   // nur echte Untermenüs, keine Auswahllisten
+            var pr = parent.RectangleToScreen(parent.ClientRectangle);
+            int gap = Dpi.S(4);
+            var area = Screen.FromRectangle(pr).WorkingArea;
+            if (dd.Left >= pr.Left + pr.Width / 2)        // rechts vom Menü geöffnet
+            {
+                int x = pr.Right + gap;
+                if (x + dd.Width <= area.Right) dd.Left = x;
+            }
+            else                                           // links davon (kein Platz rechts)
+            {
+                int x = pr.Left - gap - dd.Width;
+                if (x >= area.Left) dd.Left = x;
+            }
         }
 
         static void ApplyEdgeMargins(ToolStripDropDown dd)
