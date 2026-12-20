@@ -2672,7 +2672,7 @@ namespace AVTrayController
         public string EmptyText = "";
 
         static int RowH { get { return Dpi.S(32); } }
-        int Visible { get { return Math.Max(1, (Height - 2) / RowH); } }
+        int VisibleRows { get { return Math.Max(1, (Height - 2) / RowH); } }
 
         public int SelectedIndex { get { return selected; } }
 
@@ -2686,9 +2686,9 @@ namespace AVTrayController
 
         void ScrollIntoView()
         {
-            offset = Math.Max(0, Math.Min(offset, items.Count - Visible));
+            offset = Math.Max(0, Math.Min(offset, items.Count - VisibleRows));
             if (selected >= 0 && selected < offset) offset = selected;
-            if (selected >= offset + Visible) offset = selected - Visible + 1;
+            if (selected >= offset + VisibleRows) offset = selected - VisibleRows + 1;
         }
 
         int IndexAt(int y) { int i = (y - 1) / RowH + offset; return y >= 1 && i >= 0 && i < items.Count ? i : -1; }
@@ -2772,7 +2772,7 @@ namespace AVTrayController
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            offset = Math.Max(0, Math.Min(items.Count - Visible, offset - Math.Sign(e.Delta)));
+            offset = Math.Max(0, Math.Min(items.Count - VisibleRows, offset - Math.Sign(e.Delta)));
             Invalidate();
             base.OnMouseWheel(e);
         }
@@ -2806,7 +2806,7 @@ namespace AVTrayController
             int rh = RowH;
             var clip = g.Clip;
             g.SetClip(new Rectangle(1, 1, Width - 2, Height - 2));
-            for (int v = 0; v <= Visible; v++)
+            for (int v = 0; v <= VisibleRows; v++)
             {
                 int i = v + offset;
                 if (i >= items.Count) break;
