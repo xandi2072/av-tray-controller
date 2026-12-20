@@ -1201,6 +1201,8 @@ namespace AVTrayController
         readonly List<string> items = new List<string>();
         int selected = -1;
         public event EventHandler SelectedIndexChanged;
+        // derselbe Eintrag wurde erneut gewählt (z. B. "Eigene Farbe…" nochmal, um die Farbe zu ändern)
+        public event EventHandler Reselected;
         public bool DroppedDown { get; private set; }
 
         public ModernDropDown() { Size = new Size(328, 32); }
@@ -1255,7 +1257,12 @@ namespace AVTrayController
             var popup = new ToolStripDropDown { Padding = Padding.Empty, DropShadowEnabled = true };
             popup.Items.Add(host);
             popup.HandleCreated += (s, e) => Theme.RoundCorners(popup.Handle);
-            list.Chosen += i => { popup.Close(); SelectedIndex = i; };
+            list.Chosen += i =>
+            {
+                popup.Close();
+                if (i == selected) { if (Reselected != null) Reselected(this, EventArgs.Empty); }
+                else SelectedIndex = i;
+            };
             popup.Closed += (s, e) =>
             {
                 DroppedDown = false;
@@ -2437,7 +2444,7 @@ namespace AVTrayController
                 iconColor.Invalidate();
                 iconsChanged();
             };
-            iconColor.SelectedIndexChanged += (s, e) =>
+            EventHandler colorChosen = (s, e) =>
             {
                 int i = iconColor.SelectedIndex;
                 if (i < TrayIcons.ColorPresets.Length) TrayIcons.ColorSetting = TrayIcons.ColorPresets[i];
@@ -2448,6 +2455,9 @@ namespace AVTrayController
                 fillColors();   // auch bei Abbruch: Auswahl wieder auf die gespeicherte Farbe
                 iconsChanged();
             };
+            iconColor.SelectedIndexChanged += colorChosen;
+            // "Eigene Farbe" erneut gewählt: Farbauswahl wieder öffnen, um die Farbe zu ändern
+            iconColor.Reselected += (s, e) => { if (iconColor.SelectedIndex >= TrayIcons.ColorPresets.Length) colorChosen(s, e); };
             y += 80;
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
             var live = new ToggleSwitch { Text = L.T("settings.live.text"), Checked = TrayIcons.LiveWarning, Location = new Point(16, y + 30), Width = W - 32 };
