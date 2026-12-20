@@ -100,6 +100,7 @@ settings.cameras.control = Kameras über AV Tray steuern (braucht Admin-Rechte)
 settings.cameras.hint = Aus: Die Kamera taucht in Menü, Panel und Befehlen nicht auf, Kamera-Befehle in Sets werden übersprungen. Benutzt eine App die Kamera, zeigt das App-Symbol den roten Punkt (Live-Warnung).
 settings.tab.general = Allgemein
 settings.tab.icons = Symbole & Klicks
+settings.tab.sets = Sets
 settings.icons = Symbole in der Taskleiste
 settings.icons.app = App-Symbol
 settings.icons.leftClick = Linksklick…
@@ -160,13 +161,11 @@ settings.overlay.details.hint = Ausführlich: Bei Sets und Befehlslisten steht j
 settings.overlay.sample = Beispiel
 
 # ---------- Fenster: Sets ----------
-sets.title = AV Tray – Sets
-sets.set = Set
 sets.new = Neu…
 sets.rename = Umbenennen…
 sets.delete = Löschen
-sets.moveUp = Set nach oben
-sets.moveDown = Set nach unten
+sets.commandsOf = Befehle von „{0}“ – werden der Reihe nach ausgeführt
+sets.reorderHint = Reihenfolge: an den Punkten ziehen oder Alt+↑/↓
 sets.addCurrent = Aktuellen Zustand übernehmen
 sets.test = Testen
 sets.unsaved = Änderungen an „{0}“ speichern?

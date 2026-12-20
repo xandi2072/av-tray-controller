@@ -21,7 +21,8 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 
 ### Befehle, Sets und Tastenkürzel
 - Befehle für Kameras, Ton, Mikrofone, „Alles“ und „Kameras + Mikrofone“: aus, an, umschalten, nächstes Gerät, bestimmtes Gerät, Lautstärke setzen
-- Sets als frei zusammenstellbare Befehlslisten, auch verschachtelt; „Aktuellen Zustand übernehmen“; Reihenfolge per Drag & Drop im Panel (oder mit ↑/↓ im Sets-Fenster) frei festlegbar
+- Sets als frei zusammenstellbare Befehlslisten, auch verschachtelt; „Aktuellen Zustand übernehmen“; Reihenfolge per Drag & Drop im Panel oder in den Einstellungen frei festlegbar
+- Sets bearbeiten im Einstellungs-Reiter „Sets“: Liste aller Sets (ziehen oder Alt+↑/↓ zum Sortieren), Befehle des gewählten Sets mit Speichern/Verwerfen
 - Strg+Alt+M frei belegbar
 
 ### Statusmeldungen

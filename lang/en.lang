@@ -101,6 +101,7 @@ settings.cameras.control = Control cameras with AV Tray (needs admin rights)
 settings.cameras.hint = Off: cameras do not appear in the menu, panel or commands, and camera commands in sets are skipped. When an app uses the camera, the app icon shows the red dot (live warning).
 settings.tab.general = General
 settings.tab.icons = Icons & clicks
+settings.tab.sets = Sets
 settings.icons = Taskbar icons
 settings.icons.app = App icon
 settings.icons.leftClick = Left-click…
@@ -161,13 +162,11 @@ settings.overlay.details.hint = Detailed: for sets and command lists, every step
 settings.overlay.sample = Example
 
 # ---------- Window: Sets ----------
-sets.title = AV Tray – Sets
-sets.set = Set
 sets.new = New…
 sets.rename = Rename…
 sets.delete = Delete
-sets.moveUp = Move set up
-sets.moveDown = Move set down
+sets.commandsOf = Commands of “{0}” – run in order
+sets.reorderHint = Order: drag by the dots or Alt+↑/↓
 sets.addCurrent = Take over current state
 sets.test = Test
 sets.unsaved = Save changes to “{0}”?

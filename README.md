@@ -83,7 +83,7 @@ Rechtsklick → **Einstellungen…**
 ## Sets und Befehlslisten
 
 Sets, Linksklick und Tastenkürzel führen jeweils eine **Liste von Befehlen** der Reihe nach aus.
-Sets bearbeiten: im Panel bei den Sets auf **Bearbeiten…** (im kompakten Menü: **Sets → Sets bearbeiten…**). Klicks und Tastenkürzel: **Einstellungen → Symbole & Klicks**.
+Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Klicks und Tastenkürzel: **Einstellungen → Symbole & Klicks**.
 
 | Bereich | Befehle |
 |---|---|
@@ -104,7 +104,7 @@ Beispiel-Set „Meeting mit Headset“:
 5. Alle Kameras einschalten
 6. Wiedergabe-Lautstärke: 60 %
 
-Die **Reihenfolge** der Sets änderst du direkt im Panel per **Drag & Drop**: Chip mit gedrückter Maustaste an die gewünschte Stelle ziehen (ein normaler Klick führt das Set aus). Alternativ im Sets-Fenster mit **↑** und **↓**. Die Reihenfolge gilt im Panel, im Menü und für „zum nächsten Set wechseln“.
+Die **Reihenfolge** der Sets änderst du direkt im Panel per **Drag & Drop**: Chip mit gedrückter Maustaste an die gewünschte Stelle ziehen (ein normaler Klick führt das Set aus). Alternativ unter **Einstellungen → Sets**: an den Griff-Punkten ziehen oder mit **Alt+↑/↓** verschieben. Die Reihenfolge gilt im Panel, im Menü und für „zum nächsten Set wechseln“.
 
 Mit **„Aktuellen Zustand übernehmen“** trägt ein Set mit einem Klick ein, wie es gerade eingestellt ist: Wiedergabegerät, Mikrofon, Lautstärken, stumm/an und Kameras an/aus.
 

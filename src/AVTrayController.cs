@@ -664,17 +664,6 @@ namespace AVTrayController
         // Neue Reihenfolge übernehmen (z. B. nach Drag & Drop im Panel)
         public static void SetOrder(List<string> names) { Order = new List<string>(names); }
 
-        // Set um eine Stelle verschieben (delta -1 = nach oben, +1 = nach unten); speichert die ganze Reihenfolge
-        public static void Move(string name, int delta)
-        {
-            var names = Load().ConvertAll(p => p.Name);
-            int i = names.IndexOf(name), j = i + delta;
-            if (i < 0 || j < 0 || j >= names.Count) return;
-            names[i] = names[j];
-            names[j] = name;
-            Order = names;
-        }
-
         public static Profile Find(string name)
         {
             return Load().Find(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
@@ -2250,17 +2239,18 @@ namespace AVTrayController
         const int W = 560, Col = (W - 48) / 2, Col2 = 16 + Col + 16;
         readonly List<KeyValuePair<string, string>> languages;
         readonly Panel pageGeneral, pageIcons;
+        readonly SetsPage pageSets;
         // Kamera-Zeile auf "Symbole & Klicks": ausgegraut, wenn die Kamerasteuerung aus ist
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
-        readonly ModernButton tabGeneral, tabIcons;
+        readonly ModernButton tabGeneral, tabIcons, tabSets;
         readonly Font bold;
 
         // onLanguageChanged: nach Sprachwechsel; onStyleChanged: Rechtsklick-Stil geändert;
         // toggleAdmin/adminEnabled: Admin-Autostart; onIconsChanged: Tray-Symbole oder deren Stil geändert;
-        // previewOverlay: Beispiel-Statusmeldung nach Änderung der Meldungs-Optionen
+        // previewOverlay: Beispiel-Statusmeldung nach Änderung der Meldungs-Optionen; runProfile: Set testen
         public SettingsForm(Action onLanguageChanged, Action onStyleChanged, Action toggleAdmin, Func<bool> adminEnabled, Action onIconsChanged,
-                            Action previewOverlay)
+                            Action previewOverlay, Action<Profile> runProfile)
         {
             Text = L.T("settings.title");
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -2272,12 +2262,18 @@ namespace AVTrayController
             // Seitenumschalter
             tabGeneral = new ModernButton { Text = L.T("settings.tab.general"), Location = new Point(16, 16), Width = 160 };
             tabIcons = new ModernButton { Text = L.T("settings.tab.icons"), Location = new Point(184, 16), Width = 190 };
+            tabSets = new ModernButton { Text = L.T("settings.tab.sets"), Location = new Point(382, 16), Width = 160 };
             Controls.Add(tabGeneral);
             Controls.Add(tabIcons);
+            Controls.Add(tabSets);
             pageGeneral = new Panel { Location = new Point(0, 64), Width = W };
             pageIcons = new Panel { Location = new Point(0, 64), Width = W };
+            pageSets = new SetsPage(W, bold, runProfile) { Location = new Point(0, 64) };
             Controls.Add(pageGeneral);
             Controls.Add(pageIcons);
+            Controls.Add(pageSets);
+            // ungespeicherte Befehle eines Sets: beim Schließen nachfragen (Speichern / Verwerfen)
+            FormClosing += (s, e) => pageSets.ResolvePending();
 
             // ---------- Seite "Allgemein" ----------
             var p = pageGeneral;
@@ -2505,7 +2501,7 @@ namespace AVTrayController
             p.Height = y;
 
             // ---------- Schließen ----------
-            int pagesBottom = 64 + Math.Max(pageGeneral.Height, pageIcons.Height);
+            int pagesBottom = 64 + Math.Max(Math.Max(pageGeneral.Height, pageIcons.Height), pageSets.Height);
             var close = new ModernButton { Text = L.T("common.close"), Primary = true, Location = new Point(W - 16 - 98, pagesBottom + 8) };
             close.Click += (s, e) => Close();
             Controls.Add(close);
@@ -2519,6 +2515,7 @@ namespace AVTrayController
 
             tabGeneral.Click += (s, e) => ShowPage(0);
             tabIcons.Click += (s, e) => ShowPage(1);
+            tabSets.Click += (s, e) => ShowPage(2);
             ShowPage(0);
 
             // ---------- Ereignisse ----------
@@ -2612,10 +2609,20 @@ namespace AVTrayController
         {
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
+            pageSets.Visible = i == 2;
             tabGeneral.Primary = i == 0;
             tabIcons.Primary = i == 1;
+            tabSets.Primary = i == 2;
             tabGeneral.Invalidate();
             tabIcons.Invalidate();
+            tabSets.Invalidate();
+        }
+
+        // Reiter "Sets" zeigen und ein bestimmtes Set auswählen (null = zuletzt ausgeführtes)
+        public void ShowSets(string select)
+        {
+            ShowPage(2);
+            pageSets.SelectSet(select);
         }
 
         // Eine Zeile: Auslöser, Kurzfassung der Befehle, Button "Bearbeiten…". Rückgabe: nächste y-Position.
@@ -2650,69 +2657,269 @@ namespace AVTrayController
         }
     }
 
-    // ======================= Sets bearbeiten =======================
+    // ======================= Sets (Reiter in den Einstellungen) =======================
 
-    class ProfilesForm : ModernForm
+    // Liste der Sets: eine Zeile je Set mit Griff-Punkten; Klick wählt, Ziehen ändert die Reihenfolge,
+    // Alt+↑/↓ verschiebt per Tastatur
+    class SetList : ModernControl
     {
-        const int W = 520;
-        readonly ModernDropDown setCombo;
-        readonly ModernButton btnNew, btnRename, btnDelete, btnCurrent, btnRun, btnSave, btnCancel, btnUp, btnDown;
+        List<string> items = new List<string>();
+        int selected = -1, hot = -1, offset;
+        int pressIndex = -1, dropSlot = -1, pressY, dragY;
+        bool dragging;
+        public event EventHandler SelectedIndexChanged;
+        public event Action<List<string>> OrderChanged;
+        public string EmptyText = "";
+
+        static int RowH { get { return Dpi.S(32); } }
+        int Visible { get { return Math.Max(1, (Height - 2) / RowH); } }
+
+        public int SelectedIndex { get { return selected; } }
+
+        public void SetItems(List<string> list, int sel)
+        {
+            items = new List<string>(list);
+            selected = sel >= 0 && sel < items.Count ? sel : (items.Count > 0 ? 0 : -1);
+            ScrollIntoView();
+            Invalidate();
+        }
+
+        void ScrollIntoView()
+        {
+            offset = Math.Max(0, Math.Min(offset, items.Count - Visible));
+            if (selected >= 0 && selected < offset) offset = selected;
+            if (selected >= offset + Visible) offset = selected - Visible + 1;
+        }
+
+        int IndexAt(int y) { int i = (y - 1) / RowH + offset; return y >= 1 && i >= 0 && i < items.Count ? i : -1; }
+
+        void Select(int i)
+        {
+            if (i < 0 || i >= items.Count || i == selected) return;
+            selected = i;
+            ScrollIntoView();
+            Invalidate();
+            if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
+        }
+
+        void MoveSelected(int delta)
+        {
+            int j = selected + delta;
+            if (selected < 0 || j < 0 || j >= items.Count) return;
+            var name = items[selected];
+            items[selected] = items[j];
+            items[j] = name;
+            selected = j;
+            ScrollIntoView();
+            Invalidate();
+            if (OrderChanged != null) OrderChanged(new List<string>(items));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            Focus();
+            int i = IndexAt(e.Y);
+            if (e.Button == MouseButtons.Left && i >= 0) { Select(i); pressIndex = i; pressY = e.Y; }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (pressIndex >= 0 && e.Button == MouseButtons.Left && items.Count > 1)
+            {
+                if (!dragging && Math.Abs(e.Y - pressY) > SystemInformation.DragSize.Height) { dragging = true; Capture = true; Cursor = Cursors.SizeNS; }
+                if (dragging)
+                {
+                    dragY = Math.Max(0, Math.Min(Height, e.Y));
+                    dropSlot = Math.Max(0, Math.Min(items.Count, (int)Math.Floor((dragY - 1) / (float)RowH + 0.5f) + offset));
+                    Invalidate();
+                    base.OnMouseMove(e);
+                    return;
+                }
+            }
+            int h = IndexAt(e.Y);
+            if (h != hot) { hot = h; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                int from = pressIndex, to = dropSlot;
+                EndDrag();
+                if (to > from) to--;
+                if (from >= 0 && to >= 0 && to != from)
+                {
+                    var name = items[from];
+                    items.RemoveAt(from);
+                    items.Insert(to, name);
+                    selected = to;
+                    ScrollIntoView();
+                    Invalidate();
+                    if (OrderChanged != null) OrderChanged(new List<string>(items));
+                }
+            }
+            pressIndex = -1;
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e) { if (dragging && !Capture) EndDrag(); base.OnMouseCaptureChanged(e); }
+
+        void EndDrag() { dragging = false; dropSlot = -1; if (Capture) Capture = false; Cursor = Cursors.Default; Invalidate(); }
+
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            offset = Math.Max(0, Math.Min(items.Count - Visible, offset - Math.Sign(e.Delta)));
+            Invalidate();
+            base.OnMouseWheel(e);
+        }
+
+        protected override bool IsInputKey(Keys k) { return (k & Keys.KeyCode) == Keys.Up || (k & Keys.KeyCode) == Keys.Down || base.IsInputKey(k); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int d = e.KeyCode == Keys.Up ? -1 : e.KeyCode == Keys.Down ? 1 : 0;
+            if (d != 0) { if (e.Alt) MoveSelected(d); else Select(selected + d); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F;
+            var frame = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            using (var p = Palette.Round(frame, 6 * u))
+            {
+                using (var b = new SolidBrush(Palette.Surface)) g.FillPath(b, p);
+                using (var pen = new Pen(Focused ? Palette.Accent : Palette.Border)) g.DrawPath(pen, p);
+            }
+            if (items.Count == 0)
+            {
+                TextRenderer.DrawText(g, EmptyText, Font, ClientRectangle, Palette.ForeDim,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                return;
+            }
+            int rh = RowH;
+            var clip = g.Clip;
+            g.SetClip(new Rectangle(1, 1, Width - 2, Height - 2));
+            for (int v = 0; v <= Visible; v++)
+            {
+                int i = v + offset;
+                if (i >= items.Count) break;
+                var r = new Rectangle(1, 1 + v * rh, Width - 2, rh);
+                bool lifted = dragging && i == pressIndex;
+                if (i == selected || (i == hot && !dragging))
+                    using (var p = Palette.Round(new RectangleF(r.X + 3 * u, r.Y + 2 * u, r.Width - 6 * u, r.Height - 4 * u), 4 * u))
+                    using (var b = new SolidBrush(Palette.SurfaceHover)) g.FillPath(b, p);
+                if (i == selected)
+                {
+                    float h = 14 * u;
+                    using (var p = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
+                    using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
+                }
+                DrawGrip(g, r, lifted ? Palette.Disabled : Palette.ForeDim);
+                TextRenderer.DrawText(g, items[i], Font, new Rectangle(r.X + Dpi.S(34), r.Y, r.Width - Dpi.S(42), r.Height),
+                    lifted ? Palette.Disabled : Palette.Fore,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            }
+            if (dragging && pressIndex >= 0)
+            {
+                // Einfügestelle als waagerechter Akzentstrich, gezogene Zeile folgt der Maus
+                float ly = 1 + (dropSlot - offset) * rh;
+                using (var p = Palette.Round(new RectangleF(4 * u, ly - 1.5f * u, Width - 8 * u, 3 * u), 1.5f * u))
+                using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
+                var gr = new Rectangle(1, dragY - rh / 2, Width - 2, rh);
+                using (var p = Palette.Round(new RectangleF(gr.X + 3 * u, gr.Y + 2 * u, gr.Width - 6 * u, gr.Height - 4 * u), 4 * u))
+                {
+                    using (var b = new SolidBrush(Color.FromArgb(230, Palette.SurfaceHover))) g.FillPath(b, p);
+                    using (var pen = new Pen(Palette.Accent, 1.5f * u)) g.DrawPath(pen, p);
+                }
+                DrawGrip(g, gr, Palette.ForeDim);
+                TextRenderer.DrawText(g, items[pressIndex], Font, new Rectangle(gr.X + Dpi.S(34), gr.Y, gr.Width - Dpi.S(42), gr.Height), Palette.Fore,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            }
+            g.Clip = clip;
+        }
+
+        // zwei Spalten mit je drei Punkten: "hier anfassen"
+        static void DrawGrip(Graphics g, Rectangle r, Color c)
+        {
+            float u = Dpi.F, d = 2.2f * u, x0 = r.X + 14 * u, cy = r.Y + r.Height / 2f;
+            using (var b = new SolidBrush(c))
+                for (int col = 0; col < 2; col++)
+                    for (int row = -1; row <= 1; row++)
+                        g.FillEllipse(b, x0 + col * 4.5f * u - d / 2, cy + row * 4.5f * u - d / 2, d, d);
+        }
+    }
+
+    // Inhalt des Reiters "Sets": Liste oben, Befehle des gewählten Sets darunter, Speichern/Verwerfen
+    class SetsPage : Panel
+    {
+        readonly SetList list;
+        readonly Label lblCommands;
         readonly CommandListEditor editor;
+        readonly ModernButton btnNew, btnRename, btnDelete, btnCurrent, btnRun, btnSave, btnDiscard;
         readonly Action<Profile> runProfile;
         List<Profile> sets = new List<Profile>();
         int loadedIndex = -1;   // Set, dessen Befehle gerade im Editor stehen
         bool dirty;             // ungespeicherte Änderungen
-        public event Action ProfilesChanged;
+
+        public bool Dirty { get { return dirty; } }
 
         // runProfile: führt ein Set aus (auch mit noch nicht gespeicherten Befehlen – zum Testen)
-        public ProfilesForm(Action<Profile> runProfile)
+        public SetsPage(int W, Font bold, Action<Profile> runProfile)
         {
             this.runProfile = runProfile;
-            Text = L.T("sets.title");
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(W, 566);
-
-            Controls.Add(new Label { Text = L.T("sets.set"), Location = new Point(16, 16), AutoSize = true });
-            setCombo = new ModernDropDown { Location = new Point(16, 40), Width = W - 32 - 2 * 40 - 2 * 8 };
-            Controls.Add(setCombo);
-            // Reihenfolge: aktuelles Set nach oben/unten (gilt für Panel, Menü und "nächstes Set")
-            btnUp = new ModernButton { Text = "↑", Location = new Point(W - 16 - 40 - 8 - 40, 40), Width = 40 };
-            btnDown = new ModernButton { Text = "↓", Location = new Point(W - 16 - 40, 40), Width = 40 };
-            Controls.AddRange(new Control[] { btnUp, btnDown });
-            var tips = new ToolTip();
-            tips.SetToolTip(btnUp, L.T("sets.moveUp"));
-            tips.SetToolTip(btnDown, L.T("sets.moveDown"));
-            FormClosed += (s, e) => tips.Dispose();
-            btnNew = new ModernButton { Text = L.T("sets.new"), Location = new Point(16, 80), Width = 130 };
-            btnRename = new ModernButton { Text = L.T("sets.rename"), Location = new Point(154, 80), Width = 130 };
-            btnDelete = new ModernButton { Text = L.T("sets.delete"), Location = new Point(292, 80), Width = 130 };
+            Width = W;
+            Controls.Add(new Label { Text = L.T("settings.tab.sets"), Location = new Point(16, 8), AutoSize = true, Font = bold });
+            int bw = 140, bx = W - 16 - bw, lw = bx - 8 - 16;
+            list = new SetList { Location = new Point(16, 36), Size = new Size(lw, 5 * 32 + 2), EmptyText = L.T("sets.none") };
+            Controls.Add(list);
+            btnNew = new ModernButton { Text = L.T("sets.new"), Location = new Point(bx, 36), Width = bw };
+            btnRename = new ModernButton { Text = L.T("sets.rename"), Location = new Point(bx, 76), Width = bw };
+            btnDelete = new ModernButton { Text = L.T("sets.delete"), Location = new Point(bx, 116), Width = bw };
             Controls.AddRange(new Control[] { btnNew, btnRename, btnDelete });
-
-            Controls.Add(new Label { Text = L.T("settings.commands"), Location = new Point(16, 128), AutoSize = true });
-            editor = new CommandListEditor(W - 32, 260) { Location = new Point(16, 152), AllowSetNext = false };
-            Controls.Add(editor);
-
-            btnCurrent = new ModernButton { Text = L.T("sets.addCurrent"), Location = new Point(16, 466), Width = 240 };
-            btnRun = new ModernButton { Text = L.T("sets.test"), Location = new Point(264, 466), Width = 130 };
-            btnCancel = new ModernButton { Text = L.T("common.cancel"), Location = new Point(W - 16 - 110 - 8 - 110, 518), Width = 110 };
-            btnSave = new ModernButton { Text = L.T("common.save"), Primary = true, Location = new Point(W - 16 - 110, 518), Width = 110 };
-            Controls.AddRange(new Control[] { btnCurrent, btnRun, btnCancel, btnSave });
-            AcceptButton = btnSave;
-            CancelButton = btnCancel;
-
-            setCombo.SelectedIndexChanged += (s, e) =>
+            Controls.Add(new Label
             {
-                if (setCombo.SelectedIndex == loadedIndex) return;
-                int target = setCombo.SelectedIndex;
-                if (!ResolvePending()) { setCombo.SetItems(Names(), loadedIndex); return; }
+                Text = L.T("sets.reorderHint"), Tag = "dim", AutoSize = false, UseMnemonic = false,
+                Location = new Point(bx, 156), Size = new Size(bw, 44)
+            });
+
+            lblCommands = new Label { Location = new Point(16, 212), AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Size = new Size(W - 32, 20) };
+            Controls.Add(lblCommands);
+            editor = new CommandListEditor(W - 32, 200) { Location = new Point(16, 236), AllowSetNext = false };
+            Controls.Add(editor);
+            int y = 236 + editor.Height + 8;
+            btnCurrent = new ModernButton { Text = L.T("sets.addCurrent"), Location = new Point(16, y), Width = 240 };
+            btnRun = new ModernButton { Text = L.T("sets.test"), Location = new Point(264, y), Width = 130 };
+            y += 44;
+            btnDiscard = new ModernButton { Text = L.T("common.discard"), Location = new Point(W - 16 - 110 - 8 - 110, y), Width = 110 };
+            btnSave = new ModernButton { Text = L.T("common.save"), Primary = true, Location = new Point(W - 16 - 110, y), Width = 110 };
+            Controls.AddRange(new Control[] { btnCurrent, btnRun, btnDiscard, btnSave });
+            Height = y + 32 + 8;
+
+            list.SelectedIndexChanged += (s, e) =>
+            {
+                if (list.SelectedIndex == loadedIndex) return;
+                int target = list.SelectedIndex;
+                ResolvePending();
                 LoadEditor(target);
             };
+            list.OrderChanged += names =>
+            {
+                // nur die Reihenfolge – ungespeicherte Befehle im Editor bleiben, wo sie sind
+                var current = Current;
+                Profiles.SetOrder(names);
+                sets = Profiles.Load();
+                loadedIndex = current != null ? sets.FindIndex(x => x.Name == current.Name) : -1;
+                if (current != null && loadedIndex >= 0) sets[loadedIndex] = current;
+                UpdateButtons();
+            };
             editor.Changed += (s, e) => { dirty = true; UpdateButtons(); };
-            btnUp.Click += (s, e) => MoveSet(-1);
-            btnDown.Click += (s, e) => MoveSet(1);
             btnNew.Click += (s, e) => NewSet();
             btnRename.Click += (s, e) => RenameSet();
             btnDelete.Click += (s, e) => DeleteSet();
@@ -2722,34 +2929,26 @@ namespace AVTrayController
                 var p = Current;
                 if (p != null) runProfile(new Profile { Name = p.Name, Commands = editor.Commands });
             };
-            btnSave.Click += (s, e) => { SaveCurrent(); Close(); };
-            btnCancel.Click += (s, e) => Close();
+            btnSave.Click += (s, e) => SaveCurrent();
+            btnDiscard.Click += (s, e) => LoadEditor(loadedIndex);   // gespeicherten Stand wiederherstellen
 
             ReloadSets(null);
         }
 
-        Profile Current
-        {
-            get { return loadedIndex >= 0 && loadedIndex < sets.Count ? sets[loadedIndex] : null; }
-        }
-
-        List<string> Names() { return sets.ConvertAll(p => p.Name); }
-
-        void Fire() { if (ProfilesChanged != null) ProfilesChanged(); }
+        Profile Current { get { return loadedIndex >= 0 && loadedIndex < sets.Count ? sets[loadedIndex] : null; } }
 
         void UpdateButtons()
         {
             bool any = Current != null;
-            setCombo.Enabled = btnRename.Enabled = btnDelete.Enabled = btnCurrent.Enabled = btnRun.Enabled = any;
-            btnUp.Enabled = any && loadedIndex > 0;
-            btnDown.Enabled = any && loadedIndex < sets.Count - 1;
-            btnUp.Invalidate(); btnDown.Invalidate();
-            btnSave.Enabled = dirty;
+            btnRename.Enabled = btnDelete.Enabled = btnCurrent.Enabled = btnRun.Enabled = any;
+            btnSave.Enabled = btnDiscard.Enabled = dirty;
+            lblCommands.Text = any ? L.T("sets.commandsOf", Current.Name) : "";
+            foreach (Control c in Controls) c.Invalidate();
         }
 
         public void SelectSet(string name)
         {
-            if (!ResolvePending()) return;
+            ResolvePending();
             ReloadSets(name);
         }
 
@@ -2758,14 +2957,13 @@ namespace AVTrayController
             sets = Profiles.Load();
             int idx = select != null ? sets.FindIndex(p => p.Name == select) : sets.FindIndex(p => p.Name == Profiles.LastApplied);
             if (idx < 0) idx = sets.Count > 0 ? 0 : -1;
-            var names = Names();
-            if (sets.Count == 0) names.Add(L.T("sets.none"));
-            setCombo.SetItems(names, Math.Max(0, idx));
+            list.SetItems(sets.ConvertAll(p => p.Name), idx);
             LoadEditor(idx);
         }
 
         void LoadEditor(int index)
         {
+            if (index >= 0 && index < sets.Count) sets[index] = Profiles.Find(sets[index].Name) ?? sets[index];   // gespeicherter Stand
             loadedIndex = index >= 0 && index < sets.Count ? index : -1;
             var p = Current;
             editor.ExcludeSet = p != null ? p.Name : null;
@@ -2773,21 +2971,6 @@ namespace AVTrayController
             editor.Enabled = p != null;
             dirty = false;
             UpdateButtons();
-        }
-
-        // Verschieben ändert nur die Reihenfolge – ungespeicherte Befehle im Editor bleiben unangetastet
-        void MoveSet(int delta)
-        {
-            var p = Current;
-            int j = loadedIndex + delta;
-            if (p == null || j < 0 || j >= sets.Count) return;
-            Profiles.Move(p.Name, delta);
-            sets[loadedIndex] = sets[j];
-            sets[j] = p;
-            loadedIndex = j;
-            setCombo.SetItems(Names(), loadedIndex);
-            UpdateButtons();
-            Fire();
         }
 
         void SaveCurrent()
@@ -2798,57 +2981,52 @@ namespace AVTrayController
             Profiles.Save(p);
             dirty = false;
             UpdateButtons();
-            Fire();
         }
 
-        // Ungespeicherte Änderungen: speichern, verwerfen oder (Fenster schließen) abbrechen.
-        // Rückgabe false = Vorgang abbrechen.
-        bool ResolvePending()
+        // Ungespeicherte Änderungen: speichern oder verwerfen (beim Wechsel des Sets und beim Schließen)
+        public void ResolvePending()
         {
-            if (!dirty || Current == null) return true;
-            if (Dialogs.Ask(this, L.T("sets.title"), L.T("sets.unsaved", Current.Name), L.T("common.save"), L.T("common.discard")))
+            if (!dirty || Current == null) return;
+            if (Dialogs.Ask(FindForm(), L.T("settings.tab.sets"), L.T("sets.unsaved", Current.Name), L.T("common.save"), L.T("common.discard")))
                 SaveCurrent();
             else
                 dirty = false;
-            return true;
         }
 
         void NewSet()
         {
-            if (!ResolvePending()) return;
-            string name = Dialogs.Prompt(this, L.T("sets.new.title"), L.T("sets.new.prompt"), "");
+            ResolvePending();
+            string name = Dialogs.Prompt(FindForm(), L.T("sets.new.title"), L.T("sets.new.prompt"), "");
             if (name == null) return;
-            if (Profiles.Exists(name)) { Dialogs.Info(this, L.T("sets.new.title"), L.T("sets.exists", name)); return; }
+            if (Profiles.Exists(name)) { Dialogs.Info(FindForm(), L.T("sets.new.title"), L.T("sets.exists", name)); return; }
             Profiles.Save(new Profile { Name = name });
             ReloadSets(name);
-            Fire();
         }
 
         void RenameSet()
         {
             var p = Current;
-            if (p == null || !ResolvePending()) return;
-            string name = Dialogs.Prompt(this, L.T("sets.rename.title"), L.T("sets.rename.prompt"), p.Name);
+            if (p == null) return;
+            ResolvePending();
+            string name = Dialogs.Prompt(FindForm(), L.T("sets.rename.title"), L.T("sets.rename.prompt"), p.Name);
             if (name == null || name == p.Name) return;
             if (Profiles.Exists(name) && !string.Equals(name, p.Name, StringComparison.CurrentCultureIgnoreCase))
             {
-                Dialogs.Info(this, L.T("sets.rename.title"), L.T("sets.exists", name));
+                Dialogs.Info(FindForm(), L.T("sets.rename.title"), L.T("sets.exists", name));
                 return;
             }
             Profiles.Rename(p.Name, name);
             ReloadSets(name);
-            Fire();
         }
 
         void DeleteSet()
         {
             var p = Current;
             if (p == null) return;
-            if (!Dialogs.Ask(this, L.T("sets.delete.title"), L.T("sets.delete.prompt", p.Name), L.T("sets.delete"), L.T("common.cancel"))) return;
+            if (!Dialogs.Ask(FindForm(), L.T("sets.delete.title"), L.T("sets.delete.prompt", p.Name), L.T("sets.delete"), L.T("common.cancel"))) return;
             dirty = false;
             Profiles.Delete(p.Name);
             ReloadSets(null);
-            Fire();
         }
 
         // Übernimmt den aktuellen Zustand als Befehle: Geräte, Lautstärken, stumm/an, Kameras
@@ -5662,7 +5840,6 @@ namespace AVTrayController
         ContextMenuStrip trayMenu;
         QuickPanel quickPanel;
         SettingsForm settingsForm;
-        ProfilesForm profilesForm;
         bool wantMuted, wantSoundMuted, adminTask;
 
         public TrayApp()
@@ -6060,7 +6237,6 @@ namespace AVTrayController
         // Nach einem Sprachwechsel: offene Fenster schließen, Einstellungen neu öffnen
         void OnLanguageChanged()
         {
-            if (profilesForm != null && !profilesForm.IsDisposed) profilesForm.Close();
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             if (quickPanel != null && !quickPanel.IsDisposed) quickPanel.Close();
             UpdateMenuTexts();
@@ -6573,20 +6749,16 @@ namespace AVTrayController
 
         void ShowSettings()
         {
-            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay);
+            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay, RunProfileTop);
             settingsForm.Show();
             settingsForm.Activate();
         }
 
+        // Sets bearbeiten = Einstellungen, Reiter "Sets"
         void ShowProfiles(string select)
         {
-            if (profilesForm == null || profilesForm.IsDisposed)
-            {
-                profilesForm = new ProfilesForm(RunProfileTop);
-            }
-            if (select != null) profilesForm.SelectSet(select);
-            profilesForm.Show();
-            profilesForm.Activate();
+            ShowSettings();
+            settingsForm.ShowSets(select);
         }
 
         // ---------- Status ----------
@@ -6618,7 +6790,6 @@ namespace AVTrayController
             timer.Stop();
             hotkey.Dispose();
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
-            if (profilesForm != null && !profilesForm.IsDisposed) profilesForm.Close();
             if (quickPanel != null && !quickPanel.IsDisposed) quickPanel.Close();
             overlay.Dispose();
             foreach (var ni in icons.Values) { ni.Visible = false; ni.Dispose(); }
