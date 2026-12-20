@@ -3512,16 +3512,28 @@ namespace AVTrayController
             var pr = parent.RectangleToScreen(parent.ClientRectangle);
             int gap = Dpi.S(4);
             var area = Screen.FromRectangle(pr).WorkingArea;
+            int x = dd.Left;
             if (dd.Left >= pr.Left + pr.Width / 2)        // rechts vom Menü geöffnet
             {
-                int x = pr.Right + gap;
-                if (x + dd.Width <= area.Right) dd.Left = x;
+                if (pr.Right + gap + dd.Width <= area.Right) x = pr.Right + gap;
             }
             else                                           // links davon (kein Platz rechts)
             {
-                int x = pr.Left - gap - dd.Width;
-                if (x >= area.Left) dd.Left = x;
+                if (pr.Left - gap - dd.Width >= area.Left) x = pr.Left - gap - dd.Width;
             }
+            // senkrecht wie bei Windows: erster Eintrag des Untermenüs auf Höhe des öffnenden Eintrags
+            // (sonst sitzt er um den oberen Innenabstand zu tief); am Bildschirmrand nach oben ausweichen
+            int y = dd.Top;
+            ToolStripItem first = null;
+            foreach (ToolStripItem i in dd.Items) if (i.Available) { first = i; break; }
+            if (first != null)
+            {
+                int ownerTop = parent.PointToScreen(dd.OwnerItem.Bounds.Location).Y;
+                y = ownerTop - first.Bounds.Top;
+                if (y + dd.Height > area.Bottom) y = area.Bottom - dd.Height;
+                if (y < area.Top) y = area.Top;
+            }
+            if (x != dd.Left || y != dd.Top) dd.Location = new Point(x, y);
         }
 
         static void ApplyEdgeMargins(ToolStripDropDown dd)
@@ -3687,8 +3699,9 @@ namespace AVTrayController
         // Untermenü-Pfeil als feiner Winkel, passend zur Skalierung
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
-            var r = e.ArrowRectangle;
-            float u = Dpi.F, cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
+            // Nicht e.ArrowRectangle verwenden: WinForms legt es bei hoher Skalierung direkt an den Rand.
+            // Stattdessen fester Abstand zum rechten Rand – bündig mit dem rechten Ende der Schalter.
+            float u = Dpi.F, cy = e.Item.Height / 2f, cx = e.Item.Width - 20 * u;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var p = new Pen(e.Item.Enabled ? Fore : Disabled, 1.3f * u))
                 e.Graphics.DrawLines(p, new[] { new PointF(cx - 2 * u, cy - 4 * u), new PointF(cx + 2 * u, cy), new PointF(cx - 2 * u, cy + 4 * u) });
