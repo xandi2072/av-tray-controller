@@ -5,7 +5,7 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
 
 ## Build
 - `build.bat` → `dist\AVTrayController.exe` (+ Installer, falls Inno Setup 6/7 installiert); `build.bat ci` = nur EXE
-- Kompiliert mit dem in Windows enthaltenen `csc.exe` (C# 5!) – kein NuGet, kein SDK
+- Kompiliert mit dem in Windows enthaltenen `csc.exe` (C# 5!) – kein NuGet, kein SDK; `/codepage:65001`, da die Quelldatei UTF-8 ohne BOM ist
 - **Nur C# 5:** kein `$""`, kein `?.`, keine Auto-Property-Initialisierer, kein `nameof`, keine Expression-bodied Members
 - Eingebettete Ressourcen: `lang\*.lang` (als `lang.<code>.lang`), `assets\app.ico` (`app.ico`), `LICENSE`
 - build.bat beendet vorher laufende Instanzen (sonst CS0016 „Datei wird verwendet“)

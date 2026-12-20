@@ -643,8 +643,33 @@ namespace AVTrayController
                 foreach (var name in k.GetValueNames())
                     list.Add(new Profile { Name = name, Commands = global::AVTrayController.Commands.ReadList(k, name) });
             }
-            list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            // eigene Reihenfolge (im Sets-Fenster mit ↑/↓ festgelegt); Sets ohne Platz darin – z. B. neue – ans Ende, alphabetisch
+            var order = Order;
+            list.Sort((a, b) =>
+            {
+                int ia = order.IndexOf(a.Name), ib = order.IndexOf(b.Name);
+                if (ia < 0) ia = int.MaxValue;
+                if (ib < 0) ib = int.MaxValue;
+                return ia != ib ? ia.CompareTo(ib) : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            });
             return list;
+        }
+
+        static List<string> Order
+        {
+            get { return Settings.GetList("ProfileOrder"); }
+            set { Settings.PutList("ProfileOrder", value); }
+        }
+
+        // Set um eine Stelle verschieben (delta -1 = nach oben, +1 = nach unten); speichert die ganze Reihenfolge
+        public static void Move(string name, int delta)
+        {
+            var names = Load().ConvertAll(p => p.Name);
+            int i = names.IndexOf(name), j = i + delta;
+            if (i < 0 || j < 0 || j >= names.Count) return;
+            names[i] = names[j];
+            names[j] = name;
+            Order = names;
         }
 
         public static Profile Find(string name)
@@ -671,9 +696,12 @@ namespace AVTrayController
         {
             var p = Find(oldName);
             if (p == null) return;
+            var order = Order;
             Delete(oldName);
             p.Name = newName;
             Save(p);
+            int pos = order.IndexOf(oldName);   // Platz in der Reihenfolge behalten
+            if (pos >= 0) { order[pos] = newName; Order = order; }
             foreach (var other in Load())
                 if (ReplaceRef(other.Commands, oldName, newName)) Save(other);
             foreach (var t in new[] { Bindings.LeftClick + ".mic", Bindings.LeftClick + ".sound", Bindings.LeftClick + ".cam", Bindings.Hotkey })
@@ -2625,7 +2653,7 @@ namespace AVTrayController
     {
         const int W = 520;
         readonly ModernDropDown setCombo;
-        readonly ModernButton btnNew, btnRename, btnDelete, btnCurrent, btnRun, btnSave, btnCancel;
+        readonly ModernButton btnNew, btnRename, btnDelete, btnCurrent, btnRun, btnSave, btnCancel, btnUp, btnDown;
         readonly CommandListEditor editor;
         readonly Action<Profile> runProfile;
         List<Profile> sets = new List<Profile>();
@@ -2645,8 +2673,16 @@ namespace AVTrayController
             ClientSize = new Size(W, 566);
 
             Controls.Add(new Label { Text = L.T("sets.set"), Location = new Point(16, 16), AutoSize = true });
-            setCombo = new ModernDropDown { Location = new Point(16, 40), Width = W - 32 };
+            setCombo = new ModernDropDown { Location = new Point(16, 40), Width = W - 32 - 2 * 40 - 2 * 8 };
             Controls.Add(setCombo);
+            // Reihenfolge: aktuelles Set nach oben/unten (gilt für Panel, Menü und "nächstes Set")
+            btnUp = new ModernButton { Text = "↑", Location = new Point(W - 16 - 40 - 8 - 40, 40), Width = 40 };
+            btnDown = new ModernButton { Text = "↓", Location = new Point(W - 16 - 40, 40), Width = 40 };
+            Controls.AddRange(new Control[] { btnUp, btnDown });
+            var tips = new ToolTip();
+            tips.SetToolTip(btnUp, L.T("sets.moveUp"));
+            tips.SetToolTip(btnDown, L.T("sets.moveDown"));
+            FormClosed += (s, e) => tips.Dispose();
             btnNew = new ModernButton { Text = L.T("sets.new"), Location = new Point(16, 80), Width = 130 };
             btnRename = new ModernButton { Text = L.T("sets.rename"), Location = new Point(154, 80), Width = 130 };
             btnDelete = new ModernButton { Text = L.T("sets.delete"), Location = new Point(292, 80), Width = 130 };
@@ -2672,6 +2708,8 @@ namespace AVTrayController
                 LoadEditor(target);
             };
             editor.Changed += (s, e) => { dirty = true; UpdateButtons(); };
+            btnUp.Click += (s, e) => MoveSet(-1);
+            btnDown.Click += (s, e) => MoveSet(1);
             btnNew.Click += (s, e) => NewSet();
             btnRename.Click += (s, e) => RenameSet();
             btnDelete.Click += (s, e) => DeleteSet();
@@ -2700,6 +2738,9 @@ namespace AVTrayController
         {
             bool any = Current != null;
             setCombo.Enabled = btnRename.Enabled = btnDelete.Enabled = btnCurrent.Enabled = btnRun.Enabled = any;
+            btnUp.Enabled = any && loadedIndex > 0;
+            btnDown.Enabled = any && loadedIndex < sets.Count - 1;
+            btnUp.Invalidate(); btnDown.Invalidate();
             btnSave.Enabled = dirty;
         }
 
@@ -2729,6 +2770,21 @@ namespace AVTrayController
             editor.Enabled = p != null;
             dirty = false;
             UpdateButtons();
+        }
+
+        // Verschieben ändert nur die Reihenfolge – ungespeicherte Befehle im Editor bleiben unangetastet
+        void MoveSet(int delta)
+        {
+            var p = Current;
+            int j = loadedIndex + delta;
+            if (p == null || j < 0 || j >= sets.Count) return;
+            Profiles.Move(p.Name, delta);
+            sets[loadedIndex] = sets[j];
+            sets[j] = p;
+            loadedIndex = j;
+            setCombo.SetItems(Names(), loadedIndex);
+            UpdateButtons();
+            Fire();
         }
 
         void SaveCurrent()
