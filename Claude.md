@@ -1,0 +1,62 @@
+# AV Tray Controller – Übergabe
+
+Windows-Tray-Tool (C# WinForms, .NET Framework 4.x) zum Steuern von Kameras, Ton und Mikrofonen.
+Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
+
+## Build
+- `build.bat` → `dist\AVTrayController.exe` (+ Installer, falls Inno Setup 6/7 installiert); `build.bat ci` = nur EXE
+- Kompiliert mit dem in Windows enthaltenen `csc.exe` (C# 5!) – kein NuGet, kein SDK
+- **Nur C# 5:** kein `$""`, kein `?.`, keine Auto-Property-Initialisierer, kein `nameof`, keine Expression-bodied Members
+- Eingebettete Ressourcen: `lang\*.lang` (als `lang.<code>.lang`), `assets\app.ico` (`app.ico`), `LICENSE`
+- build.bat beendet vorher laufende Instanzen (sonst CS0016 „Datei wird verwendet“)
+- Zeilenenden: Quellen mit LF; `.bat`/`.iss` per `.gitattributes` mit CRLF (Windows-Werkzeuge brauchen das)
+- Hier (Linux) kein Compiler: Andi baut unter Windows, nach Änderungen Klammer-Bilanz und C#-5-Regeln prüfen
+
+## Struktur
+- `src/AVTrayController.cs` – gesamte App in einer Datei (~5700 Zeilen, Abschnitte mit `// =======================`)
+- `lang/de.lang`, `lang/en.lang` – `key = value`, beide müssen identische Keys haben
+- `installer/AVTrayController.iss` (UTF-8 mit BOM), `.github/workflows/build.yml` (Build bei Push, Release bei Tag `v*`)
+- `README.md`, `CHANGELOG.md`, `LICENSE`, `assets/` (Programmsymbol), `tools/make_app_icon.py` (erzeugt es)
+- Nicht im Repo (`.gitignore`): `dist/`, `_design/` (Andis PSD), `assets/*-alt.*` (altes Mikrofon-Symbol)
+
+## Wichtige Bausteine (in AVTrayController.cs)
+- **Audio**: Core-Audio-COM-Interop (IMMDeviceEnumerator, IAudioEndpointVolume, IPolicyConfig für Standardgerät,
+  IAudioSessionManager2 → `CaptureSessionActive()` für Mikrofon-Live-Erkennung)
+- **Camera/Cameras**: WMI Win32_PnPEntity; an/aus per `pnputil /enable-device|/disable-device` (braucht Admin → UAC
+  bzw. Admin-Autostart per Aufgabenplanung `AdminAutostart`); IR-Kameras werden ausgefiltert
+- **Kamerasteuerung** abschaltbar: `Settings.CameraControl` (Standard beim ersten Start = `Elevation.CanElevate`); aus → Kamera überall
+  ausgeblendet, Kamera-Befehle liefern „übersprungen“
+- **LiveUse**: Mikro = aktive Aufnahme-Sitzungen; Kamera = `CameraMonitor` (Media Foundation
+  `MFCreateSensorActivityMonitor`, mfsensorgroup.dll). Registry-Fallback (ConsentStore) nur für ältere Windows –
+  neuere Win11 schreiben dort keine LastUsedTime-Werte mehr
+- **Commands/Bindings/Profiles(=Sets)/Settings**: Registry `HKCU\Software\AVTrayController`
+  (Unterschlüssel `Bindings`, `Profiles`; Befehle als Multi-String `"type\targ\targName"`). `Migration` übernimmt alte
+  Einstellungen von `Software\AVC` und `Software\MicMute`
+- **Trigger**: `LeftClick` (= App-Symbol, Standard: Panel öffnen), `LeftClick.mic|sound|cam` (Standard: eigenes Gerät
+  umschalten) und `Hotkey` (global); Doppelklick wurde bewusst entfernt (Linksklick musste sonst warten)
+- **L**: Sprachsystem, `L.T(key, args)`; Englisch als Fallback; externe `lang\`-Dateien überschreiben eingebettete
+- **UI**: eigene Controls (ModernForm, ModernButton, ModernDropDown, ModernSlider, ToggleSwitch, ModernCheckBox,
+  ModernTextBox, Tile, ChipBar), `Palette` (hell/dunkel), `Theme` (System/Hell/Dunkel, DWM-Rundungen), `Dpi`
+  (SetProcessDPIAware, Dpi.S()/Dpi.F; Layout in logischen Einheiten, ModernForm skaliert beim Laden)
+- **QuickPanel** (Rechtsklick-Stil „Panel“, Standard) bzw. klassisches `ContextMenuStrip` (Stil „Kompakt“, `ModernRenderer`)
+- **Overlay**: Statusmeldung per Layered Window (UpdateLayeredWindow)
+- **TrayIcons/IconRenderer**: App-Symbol (immer sichtbar, „AV“-Ligatur /\/ mit Querstrich, `RenderAppIcon`) +
+  optionale Symbole Mic/Ton/Kamera (Glyphen aus „Segoe Fluent Icons“ bzw. „Segoe MDL2 Assets“, Fallback selbst
+  gezeichnet). Stile: „Wie Windows“ oder „In Akzentfarbe“ (Windows-Akzent mit Glanz-Verlauf, `IconRenderer.GlossAt`/`Tint`; `TrayIcons.Look`, Registry `IconLook`; Akzentstrich und eigene Pixel-Symbole ausprobiert und verworfen; alter Wert `IconStyle` wird gelöscht, Farbig/Warnfarbe bewusst entfernt); roter Live-Punkt an Mic/Kamera; am App-Symbol nur, wenn das zuständige Symbol fehlt (ausgeblendet/Kamerasteuerung aus). `TrayIcons.LiveMessages`: Statusmeldung bei Nutzungsbeginn
+- **TrayHintForm** („Symbole in die Taskleiste holen“, mit „Nicht mehr anzeigen“ + Schalter in den Einstellungen),
+  **AboutForm**, **SettingsForm** (Tabs „Allgemein“ und „Symbole & Klicks“)
+
+## Konventionen
+- Selbst gezeichnete Controls: `Palette.PrepareBackground` setzt `PixelOffsetMode.Half` → Koordinate n = Pixelkante; 1-px-Rahmen auf x,5 legen, Flächen auf ganze Zahlen
+- Tray-Icons nie mit `Bitmap.GetHicon()` erzeugen (verfälscht halbtransparente Kanten) – `IconRenderer.CreateAlphaIcon` nutzen
+- Reihenfolge überall: Kamera → Ton/Wiedergabe → Mikrofon (Andi, 20.12.2026) – Schalter, Geräte, Kacheln, Symbole, Befehlsauswahl, Tooltip
+- Kommentare und UI-Texte deutsch; jeder neue UI-Text als Key in **beiden** lang-Dateien
+- Nach Änderungen: Klammer-Bilanz prüfen, Key-Parität de/en prüfen, CHANGELOG ergänzen
+- Optik: Windows-11-Stil, flach, filigran; neben WLAN/Lautstärke/OneDrive dürfen Symbole nicht klobig wirken
+
+## Offen / Ideen
+- Release 1.0.0: Andi testet noch auf dem Laptop (150 % Skalierung); danach GitHub-Repo anlegen, pushen, Tag `v1.0.0`
+- Kompaktes Menü ist noch das Windows-Menü (`ContextMenuStrip` mit eigenem Renderer) – eigenes gezeichnetes Menü wäre schöner
+- Installer und EXE sind nicht signiert (SmartScreen-Warnung)
+- Schrägstrich beim Kamera-aus-Symbol ist selbst gezeichnet (kein Glyph in der Symbolschrift)
+- Programmsymbol: silberne Kachel, schwarze AV-Ligatur (Andi: kein Blau-Lila); Tray-Symbole bewusst schlicht im Windows-Stil

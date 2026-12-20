@@ -1,0 +1,8 @@
+# Build-Ergebnisse
+dist/
+*.exe
+*.bak
+
+# Arbeitsdateien, nicht Teil des Projekts
+_design/
+assets/*-alt.*

@@ -1,0 +1,40 @@
+# Changelog
+
+## [1.0.0] – unveröffentlicht
+
+Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
+
+### Taskleiste
+- App-Symbol („AV“) immer sichtbar, Symbole für Kamera, Ton und Mikrofon einzeln einblendbar – in der Reihenfolge Kamera, Ton, Mikrofon
+- Linksklick je Symbol frei belegbar (Standard: App-Symbol öffnet das Schnelleinstellungen-Panel, Geräte-Symbole schalten ihr Gerät aus/an)
+- Symbole in der Windows-Symbolschrift, scharf bei jeder Skalierung, hell/dunkel passend zur Taskleiste; Ton-Symbol zeigt die Lautstärke (0–3 Schallwellen)
+- Symbolstil „Wie Windows“ oder „In Akzentfarbe“ (Windows-Akzentfarbe, auf dunkler Taskleiste mit Glanz-Verlauf)
+- Live-Warnung: roter Punkt, solange eine App Kamera oder Mikrofon benutzt – am jeweiligen Symbol oder am App-Symbol, wenn dieses ausgeblendet ist; optional Statusmeldung bei Nutzungsbeginn
+- Tooltip am App-Symbol mit Nutzung, aktivem Set, Kamera, Wiedergabegerät (mit Lautstärke) und Mikrofon
+- Hinweisfenster beim ersten Start, wie man die Symbole aus dem Überlauf in die Taskleiste holt
+
+### Schnelleinstellungen und Menü
+- Schnelleinstellungen-Panel per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, „Alles aus“, „Kameras + Mikros aus“, Geräteauswahl, Lautstärke für Wiedergabe und Mikrofon, Sets mit einem Klick
+- Alternativ kompaktes Menü mit Schaltern, Geräten und Sets
+- Geräteauswahl als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü
+
+### Befehle, Sets und Tastenkürzel
+- Befehle für Kameras, Ton, Mikrofone, „Alles“ und „Kameras + Mikrofone“: aus, an, umschalten, nächstes Gerät, bestimmtes Gerät, Lautstärke setzen
+- Sets als frei zusammenstellbare Befehlslisten, auch verschachtelt; „Aktuellen Zustand übernehmen“
+- Strg+Alt+M frei belegbar
+
+### Statusmeldungen
+- Dezente Einblendung am Bildschirm, folgt Hell/Dunkel
+- Position (oben/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige (bei Sets jeder Schritt in einer Zeile) einstellbar
+
+### Kameras
+- Kameras aus/an schaltet die Kamera-Geräte selbst (wirkt sofort, auch auf laufende Videos) und zusätzlich den Windows-Datenschutzschalter; „an“ stellt genau die vorher aktiven Kameras wieder her
+- Zwischen mehreren Kameras wechseln; Infrarot-Kameras (Windows Hello) bleiben unberührt
+- Option „Mit Admin-Rechten starten“ – Kamera-Befehle ohne UAC-Abfrage; abgelehnte Abfrage lässt alles unverändert
+- Kamerasteuerung abschaltbar (beim ersten Start nur an, wenn das Benutzerkonto Admin-Rechte bekommen kann) – dann verschwinden alle Kamera-Optionen, Kamera-Befehle in Sets werden übersprungen
+
+### Allgemein
+- Moderne Fenster im Windows-11-Stil, hell/dunkel wie Windows oder fest eingestellt, scharf bei hoher Skalierung
+- Deutsch und Englisch über Sprachdateien (`lang/*.lang`), weitere Sprachen ohne Neubau möglich
+- Autostart, Installer (pro Benutzer, ohne Admin-Rechte), Fenster „Über AV Tray Controller“ mit Lizenz
+- Automatische Übernahme der Einstellungen aus MicMute/AVC

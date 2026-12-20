@@ -1,0 +1,12 @@
+# Standard: Text automatisch erkennen
+* text=auto
+
+# Windows-Werkzeuge brauchen CRLF
+*.bat text eol=crlf
+*.iss text eol=crlf
+
+# Binärdateien
+*.ico binary
+*.png binary
+*.psd binary
+*.exe binary

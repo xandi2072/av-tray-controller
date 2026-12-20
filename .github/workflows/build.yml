@@ -1,0 +1,54 @@
+name: Build
+
+# Baut bei jedem Push und Pull Request die EXE und den Installer.
+# Ein Tag wie "v1.0.0" erstellt zusätzlich automatisch ein GitHub-Release mit beiden Dateien.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") } else { $v = "0.0.0-dev" }
+          "APP_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Programm kompilieren
+        shell: cmd
+        run: build.bat ci
+
+      - name: Inno Setup installieren
+        run: choco install innosetup --no-progress -y
+
+      - name: Installer bauen
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "$env:ProgramFiles\Inno Setup*\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue |
+                  Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe nicht gefunden" }
+          & $iscc.FullName "/DAppVersion=$env:APP_VERSION" installer\AVTrayController.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Dateien als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVTrayController-${{ env.APP_VERSION }}
+          path: dist/*
+
+      - name: GitHub-Release erstellen
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

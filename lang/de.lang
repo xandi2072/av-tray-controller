@@ -1,0 +1,305 @@
+# AV Tray Controller – Deutsch
+# Format: schluessel = Text   ({0}, {1} = Platzhalter, \n = Zeilenumbruch)
+# Neue Sprache: diese Datei als <sprachcode>.lang kopieren (z. B. fr.lang) und übersetzen.
+
+language.name = Deutsch
+
+common.ok = OK
+common.save = Speichern
+common.discard = Verwerfen
+common.cancel = Abbrechen
+common.close = Schließen
+common.noDevice = Kein Gerät gefunden
+device.unknown = Unbekanntes Gerät
+
+# ---------- Befehle ----------
+cmd.mic.toggle = Mikrofone stumm/an umschalten
+cmd.mic.mute = Alle Mikrofone stumm schalten
+cmd.mic.unmute = Alle Mikrofone einschalten
+cmd.mic.next = Nächstes Mikrofon
+cmd.mic.use = Mikrofon verwenden: {0}
+cmd.mic.volume = Mikrofon-Lautstärke: {0} %
+cmd.sound.toggle = Ton stumm/an umschalten
+cmd.sound.mute = Alle Wiedergabegeräte stumm schalten
+cmd.sound.unmute = Alle Wiedergabegeräte einschalten
+cmd.playback.next = Nächstes Wiedergabegerät
+cmd.playback.use = Wiedergabegerät verwenden: {0}
+cmd.playback.volume = Wiedergabe-Lautstärke: {0} %
+cmd.cam.toggle = Kameras aus/an umschalten
+cmd.cam.off = Alle Kameras ausschalten
+cmd.cam.on = Alle Kameras einschalten
+cmd.cam.next = Nächste Kamera
+cmd.cam.use = Kamera verwenden: {0}
+cmd.cam.enabledevices = Alle Kamera-Geräte aktivieren
+cmd.privacy.toggle = Kameras + Mikrofone aus/an umschalten
+cmd.all.toggle = Alles aus/an umschalten (Kameras, Ton, Mikros)
+cmd.all.off = Alles ausschalten (Kameras, Ton, Mikros)
+cmd.all.on = Alles einschalten (Kameras, Ton, Mikros)
+cmd.set.next = Zum nächsten Set wechseln
+cmd.set.run = Set ausführen: {0}
+cmd.panel.open = Schnelleinstellungen-Panel öffnen
+
+# Zweizeilige Darstellung in der Befehlsliste (oben Befehl, darunter Gerät/Wert)
+cmdtitle.mic.use = Mikrofon verwenden
+cmdtitle.playback.use = Wiedergabegerät verwenden
+cmdtitle.cam.use = Kamera verwenden
+cmdtitle.mic.volume = Mikrofon-Lautstärke setzen
+cmdtitle.playback.volume = Wiedergabe-Lautstärke setzen
+cmdtitle.set.run = Set ausführen
+
+# ---------- Befehlslisten-Editor ----------
+editor.empty = Noch keine Befehle.\nÜber „+ Befehl“ hinzufügen.
+editor.add = + Befehl
+editor.remove = Entfernen
+add.all = Alles (Kameras, Ton, Mikros)
+add.allNoCam = Alles (Ton, Mikros)
+add.all.off = Alles ausschalten
+add.all.on = Alles einschalten
+add.all.toggle = Alles aus/an umschalten
+add.mic = Mikrofone
+add.sound = Wiedergabe / Ton
+add.muteAll = Alle stumm schalten
+add.unmuteAll = Alle einschalten
+add.toggleMute = Stumm/an umschalten
+add.mic.next = Nächstes Mikrofon
+add.playback.next = Nächstes Wiedergabegerät
+add.setVolume = Lautstärke setzen…
+add.use = Verwenden: {0}
+add.cam = Kameras
+add.cam.off = Alle ausschalten
+add.cam.on = Alle einschalten
+add.cam.toggle = Aus/an umschalten
+add.cam.next = Nächste Kamera
+add.cam.enabledevices = Alle Kamera-Geräte aktivieren
+add.privacy = Kameras + Mikrofone aus/an umschalten
+add.sets = Andere Sets
+add.set.next = Zum nächsten Set wechseln
+add.set.run = Set „{0}“ ausführen
+add.panel = Schnelleinstellungen-Panel öffnen
+volume.title = Lautstärke
+volume.prompt = Lautstärke in Prozent (0–100):
+
+# ---------- Fenster: Einstellungen ----------
+settings.title = AV Tray – Einstellungen
+settings.language = Sprache
+settings.language.auto = Automatisch (Windows-Sprache)
+settings.theme = Darstellung
+settings.theme.system = Wie Windows
+settings.theme.light = Hell
+settings.theme.dark = Dunkel
+settings.style = Rechtsklick öffnet
+settings.style.panel = Schnelleinstellungen-Panel
+settings.style.menu = Kompaktes Menü
+settings.devices = Geräteauswahl
+settings.devices.list = Als Liste (ein Klick)
+settings.devices.dropdown = Zum Aufklappen (kompakter)
+settings.messages = Statusmeldungen
+settings.startup = Start
+settings.cameras = Kameras
+settings.cameras.control = Kameras über AV Tray steuern (braucht Admin-Rechte)
+settings.cameras.hint = Aus: Die Kamera taucht in Menü, Panel und Befehlen nicht auf, Kamera-Befehle in Sets werden übersprungen. Benutzt eine App die Kamera, zeigt das App-Symbol den roten Punkt (Live-Warnung).
+settings.tab.general = Allgemein
+settings.tab.icons = Symbole & Klicks
+settings.icons = Symbole in der Taskleiste
+settings.icons.app = App-Symbol
+settings.icons.leftClick = Linksklick…
+settings.leftTitle = Linksklick auf das Symbol „{0}“
+settings.live = Live-Warnung
+settings.live.text = Roter Punkt, wenn eine App gerade Kamera oder Mikrofon benutzt
+settings.live.messages = Statusmeldung, wenn eine App beginnt, Kamera oder Mikrofon zu benutzen
+settings.live.hint = Ist das Kamera- bzw. Mikrofon-Symbol ausgeblendet, erscheint der rote Punkt am App-Symbol; dessen Tooltip zeigt, was gerade benutzt wird. Die Statusmeldung braucht eingeschaltete Statusmeldungen (Allgemein).
+settings.trayHint = Anleitung zum Anordnen der Symbole zeigen
+settings.trayHint.desc = Windows legt neue Tray-Symbole zuerst im Überlauf unter ^ ab. Ist das an, erklärt ein kleines Fenster beim ersten Start und immer, wenn du hier ein Symbol einschaltest, wie du es von dort in die Taskleiste ziehst.
+settings.iconStyle = Symbolstil
+settings.iconStyle.windows = Wie Windows
+settings.iconStyle.color = In Akzentfarbe
+settings.iconStyle.hint = Akzentfarbe: eigene Symbole in der Windows-Akzentfarbe mit Glanz-Verlauf
+settings.hotkey = Tastenkürzel
+settings.clicks = Klicks & Tastenkürzel
+settings.edit = Bearbeiten…
+settings.notAssigned = Nicht belegt
+settings.commandsCount = {0} Befehle
+settings.trigger.left = Linksklick auf das Symbol
+settings.trigger.hotkey = Tastenkürzel Strg+Alt+M
+settings.commands = Befehle – werden der Reihe nach ausgeführt
+settings.overlay = Statusmeldungen am Bildschirm einblenden
+settings.overlay.position = Position
+settings.overlay.pos.tl = Oben links
+settings.overlay.pos.tc = Oben Mitte
+settings.overlay.pos.tr = Oben rechts
+settings.overlay.pos.bl = Unten links
+settings.overlay.pos.bc = Unten Mitte
+settings.overlay.pos.br = Unten rechts
+settings.overlay.size = Größe
+settings.overlay.size.s = Klein
+settings.overlay.size.m = Mittel
+settings.overlay.size.l = Groß
+settings.overlay.duration = Anzeigedauer
+settings.overlay.seconds = {0} s
+settings.overlay.details = Inhalt
+settings.overlay.details.text = Ausführlich
+settings.overlay.details.hint = Ausführlich: Bei Sets und Befehlslisten steht jeder Schritt in einer eigenen Zeile – also genau, was an- oder ausgeschaltet wurde. Beim Ändern dieser Optionen erscheint eine Beispielmeldung.
+settings.overlay.sample = Beispiel
+
+# ---------- Fenster: Sets ----------
+sets.title = AV Tray – Sets
+sets.set = Set
+sets.new = Neu…
+sets.rename = Umbenennen…
+sets.delete = Löschen
+sets.addCurrent = Aktuellen Zustand übernehmen
+sets.test = Testen
+sets.unsaved = Änderungen an „{0}“ speichern?
+sets.none = Noch keine Sets – „Neu…“ anlegen
+sets.new.title = Neues Set
+sets.new.prompt = Name des neuen Sets:
+sets.exists = Ein Set „{0}“ gibt es schon.
+sets.rename.title = Set umbenennen
+sets.rename.prompt = Neuer Name:
+sets.delete.title = Set löschen
+sets.delete.prompt = Set „{0}“ löschen?
+
+# ---------- Tray-Menü ----------
+menu.all = Alles (Kameras, Ton, Mikros)
+menu.allNoCam = Alles (Ton, Mikros)
+menu.privacy = Kameras + Mikrofone
+menu.mics = Mikrofone
+menu.sound = Ton
+menu.cams = Kameras
+menu.sets = Sets
+menu.playback = Wiedergabegerät
+menu.mic = Mikrofon
+menu.camera = Kamera
+menu.panel = Schnelleinstellungen-Panel…
+menu.editSets = Sets bearbeiten…
+menu.settings = Einstellungen (Klicks, Tastenkürzel, Sprache)…
+menu.autostart = Mit Windows starten
+menu.adminStart = Mit Admin-Rechten starten (Kamera ohne Rückfrage)
+menu.about = Über AV Tray Controller…
+menu.quit = Beenden
+menu.noCamera = Keine Kamera gefunden
+menu.cameraOnlyThis = Nur diese Kamera aktivieren (Admin-Abfrage)
+menu.camerasEnableAll = Alle Kameras wieder aktivieren
+menu.noSets = Noch keine Sets
+menu.setEmpty = (leer)
+tray.hotkeyTaken = Strg+Alt+M ist schon belegt – das Tastenkürzel funktioniert nicht.
+
+# ---------- Schnelleinstellungen-Panel ----------
+qp.mics = Mikrofone
+qp.sound = Ton
+qp.cams = Kameras
+qp.state.on = An
+qp.state.muted = Stumm
+qp.state.off = Aus
+qp.allOff = Alles aus
+qp.allOn = Alles an
+qp.privacyOff = Kameras + Mikros aus
+qp.privacyOn = Kameras + Mikros an
+qp.playback = Wiedergabe
+qp.mic = Mikrofon
+qp.camera = Kamera
+qp.sets = Sets
+qp.editSets = Bearbeiten…
+qp.newSet = + Neues Set
+qp.settings = Einstellungen…
+qp.quit = Beenden
+
+# ---------- Admin-Autostart ----------
+admin.removed = Admin-Autostart entfernt
+admin.notRemoved = Admin-Autostart nicht entfernt (abgelehnt)
+admin.notCreated = Admin-Autostart nicht eingerichtet (abgelehnt)
+admin.created = Eingerichtet: Der AV Tray Controller startet ab jetzt beim Anmelden mit Admin-Rechten. Kamera-Befehle laufen dann ohne Rückfrage.\n\nJetzt gleich mit Admin-Rechten neu starten?
+admin.restart = Neu starten
+admin.later = Später
+
+# ---------- Statusmeldungen ----------
+note.error = {0} – Fehler
+note.noMic = Kein Mikrofon
+note.noPlayback = Kein Wiedergabegerät
+note.micsMuted = Mikrofone stumm
+note.micsOn = Mikrofone an
+note.soundMuted = Ton stumm
+note.soundOn = Ton an
+note.camsOff = Kameras aus
+note.camsOn = Kameras an
+note.allOff = Alles aus
+note.allOn = Alles an
+note.privacyOff = Kameras aus · Mikrofone stumm
+note.privacyOn = Kameras an · Mikrofone an
+note.micsMutedWarn = Mikrofone stumm · {0}
+note.micsOnWarn = Mikrofone an · {0}
+note.allOffWarn = Ton und Mikros aus · {0}
+note.allOnWarn = Ton und Mikros an · {0}
+note.camsOffFailed = Kamera-Geräte nicht ausgeschaltet (Admin-Rechte abgelehnt)
+note.camsOnFailed = Kamera-Geräte nicht eingeschaltet (Admin-Rechte abgelehnt)
+note.camDevicesEnabled = Alle Kamera-Geräte aktiviert
+note.camEnableCancelled = Kamera-Aktivierung abgebrochen
+note.playback = Wiedergabe: {0}
+note.mic = Mikrofon: {0}
+note.playbackNone = Wiedergabe: kein Gerät
+note.micNone = Mikrofon: kein Gerät
+note.notConnected = {0} nicht angeschlossen
+note.volumePlayback = Lautstärke {0} %
+note.volumeMic = Mikrofon-Lautstärke {0} %
+note.noCamera = Keine Kamera gefunden
+note.oneCamera = Nur eine Kamera vorhanden
+note.camera = Kamera: {0}
+note.camSwitchCancelled = Kamerawechsel abgebrochen
+note.camSkipped = Kamera übersprungen (Kamerasteuerung aus)
+note.camInUse = Kamera wird gerade benutzt
+note.micInUse = Mikrofon wird gerade benutzt
+note.noSets = Noch keine Sets
+note.set = Set: {0}
+note.setWarn = Set: {0} – {1}
+note.setNotFound = Set „{0}“ nicht gefunden
+note.setTooDeep = Set „{0}“ zu tief verschachtelt
+note.commands = {0} Befehle ausgeführt
+
+# ---------- Tooltip am Tray-Symbol (max. 63 Zeichen gesamt) ----------
+tooltip.noMic = kein Mikro
+tooltip.micsMuted = Mikros stumm
+tooltip.micsOn = {0}/{1} Mikros an
+tooltip.soundMuted = Ton stumm
+tooltip.soundOn = Ton an
+tooltip.camOn = Kamera an
+tooltip.camOff = Kamera aus
+
+# ---------- Tray-Symbole (Tooltip, max. 63 Zeichen) ----------
+tip.mic.on = Mikrofon an
+tip.mic.off = Mikrofon stumm
+tip.mic.none = kein Mikrofon
+tip.sound.on = Ton an
+tip.sound.off = Ton stumm
+tip.sound.none = kein Wiedergabegerät
+tip.cam.on = Kamera an
+tip.cam.off = Kamera aus
+tip.cam.none = keine Kamera
+tip.live = wird gerade benutzt
+tip.app.set = Set: {0}
+tip.app.inUse = Wird benutzt: {0}
+tip.app.mic = Mikro: {0}
+tip.app.sound = Ton: {0}
+tip.app.cam = Kamera: {0}
+tip.app.on = an
+tip.app.muted = stumm
+tip.app.off = aus
+tip.app.none = kein Gerät
+about.title = Über AV Tray Controller
+about.button = Über…
+about.version = Version {0}
+about.desc = Kameras, Ton und Mikrofone direkt aus dem Infobereich steuern – mit Sets, Tastenkürzel und Live-Warnung, wenn eine App aufnimmt.
+about.license = Open Source unter der MIT-Lizenz
+about.showLicense = Lizenz
+about.licenseTitle = MIT-Lizenz
+trayhint.title = Symbole in die Taskleiste holen
+trayhint.step1 = Klick unten rechts neben der Uhr auf ^ – dort legt Windows neue Symbole zuerst ab.
+trayhint.step2 = Zieh die AV-Tray-Symbole heraus und lass sie nebeneinander in der Taskleiste los.
+trayhint.note = Welche Symbole erscheinen, legst du in den Einstellungen unter „Symbole & Klicks“ fest.
+trayhint.never = Nicht mehr anzeigen
+trayhint.ok = Verstanden
+trayhint.settings = Einstellungen…
+
+# ---------- Programm ----------
+app.running = AV Tray Controller läuft bereits – schau unten rechts in der Taskleiste (ggf. unter ^).
+app.error = AV Tray Controller ist auf einen Fehler gestoßen:\n\n{0}
+app.errorTitle = AV Tray Controller – Fehler
