@@ -661,6 +661,9 @@ namespace AVTrayController
             set { Settings.PutList("ProfileOrder", value); }
         }
 
+        // Neue Reihenfolge übernehmen (z. B. nach Drag & Drop im Panel)
+        public static void SetOrder(List<string> names) { Order = new List<string>(names); }
+
         // Set um eine Stelle verschieben (delta -1 = nach oben, +1 = nach unten); speichert die ganze Reihenfolge
         public static void Move(string name, int delta)
         {
@@ -3907,6 +3910,13 @@ namespace AVTrayController
         int hot = -1;
         public event Action<string> ChipClicked;
         public event Action EditClicked;
+        // neue Reihenfolge nach Drag & Drop (Namen in neuer Folge)
+        public event Action<List<string>> OrderChanged;
+
+        // Drag & Drop: Chip gedrückt halten und ziehen; ein normaler Klick führt das Set weiter aus
+        int pressIndex = -1, dropSlot = -1;
+        Point pressPoint, dragPos;
+        bool dragging, suppressClick;
 
         public void SetItems(List<string> list, string activeName, string edit)
         {
@@ -3936,11 +3946,95 @@ namespace AVTrayController
 
         int IndexAt(Point p) { for (int i = 0; i < rects.Count; i++) if (rects[i].Contains(p)) return i; return -1; }
 
-        protected override void OnMouseMove(MouseEventArgs e) { int i = IndexAt(e.Location); if (i != hot) { hot = i; Cursor = i >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            int i = IndexAt(e.Location);
+            suppressClick = false;   // falls nach einem Ziehen kein Click kam (außerhalb losgelassen)
+            if (e.Button == MouseButtons.Left && i >= 0 && i < items.Count) { pressIndex = i; pressPoint = e.Location; }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (pressIndex >= 0 && e.Button == MouseButtons.Left && items.Count > 1)
+            {
+                var ds = SystemInformation.DragSize;
+                if (!dragging && (Math.Abs(e.X - pressPoint.X) > ds.Width || Math.Abs(e.Y - pressPoint.Y) > ds.Height))
+                {
+                    dragging = true;
+                    Capture = true;
+                    Cursor = Cursors.SizeAll;
+                }
+                if (dragging)
+                {
+                    dragPos = e.Location;
+                    dropSlot = SlotAt(e.Location);
+                    Invalidate();
+                    base.OnMouseMove(e);
+                    return;
+                }
+            }
+            int h = IndexAt(e.Location);
+            if (h != hot) { hot = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                suppressClick = true;   // das folgende Click-Ereignis gehört zum Ziehen
+                int from = pressIndex, to = dropSlot;
+                EndDrag();
+                if (to > from) to--;   // Einfügestelle hinter dem herausgenommenen Chip rückt eins nach vorn
+                if (from >= 0 && to >= 0 && to != from)
+                {
+                    var name = items[from];
+                    items.RemoveAt(from);
+                    items.Insert(to, name);
+                    Relayout();
+                    if (OrderChanged != null) OrderChanged(new List<string>(items));
+                }
+            }
+            pressIndex = -1;
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            if (dragging && !Capture) EndDrag();   // z. B. Fenster verliert den Fokus: Ziehen abbrechen
+            base.OnMouseCaptureChanged(e);
+        }
+
+        void EndDrag()
+        {
+            dragging = false;
+            dropSlot = -1;
+            if (Capture) Capture = false;
+            Cursor = Cursors.Default;
+            Invalidate();
+        }
+
+        // Einfügestelle 0 … Anzahl: vor dem Chip, über dessen linker Hälfte die Maus steht (zeilenweise)
+        int SlotAt(Point p)
+        {
+            int n = items.Count;
+            if (n == 0) return 0;
+            int gap = Dpi.S(6);
+            // Zeile der Maus: die Chip-Zeile, in deren Höhe (inkl. Abstand) sie liegt; darüber/darunter = erste/letzte
+            int rowTop = rects[0].Top;
+            for (int k = 0; k < n; k++) if (p.Y >= rects[k].Top - gap / 2) rowTop = rects[k].Top;
+            int slot = 0;
+            for (int k = 0; k < n; k++)
+                if (rects[k].Top < rowTop || (rects[k].Top == rowTop && rects[k].Left + rects[k].Width / 2 < p.X)) slot = k + 1;
+            return slot;
+        }
+
         protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            if (suppressClick) { suppressClick = false; base.OnMouseClick(e); return; }
             int i = IndexAt(e.Location);
             if (i >= 0 && i < items.Count) { if (ChipClicked != null) ChipClicked(items[i]); }
             else if (i == items.Count) { if (EditClicked != null) EditClicked(); }
@@ -3964,9 +4058,35 @@ namespace AVTrayController
                     if (!isActive) using (var pen = new Pen(Palette.Border)) g.DrawPath(pen, p);
                 }
                 string t = isEdit ? editText : items[i];
-                TextRenderer.DrawText(g, t, Font, r, isActive ? Palette.OnAccent : (isEdit ? Palette.ForeDim : Palette.Fore),
+                bool lifted = dragging && i == pressIndex;   // der gezogene Chip bleibt blass an seinem Platz
+                Color textColor = isActive ? Palette.OnAccent : (isEdit ? Palette.ForeDim : Palette.Fore);
+                if (lifted) textColor = Palette.Disabled;
+                TextRenderer.DrawText(g, t, Font, r, textColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
+
+            if (!dragging || pressIndex < 0) return;
+            // Einfügestelle: senkrechter Akzentstrich zwischen den Chips
+            int n = items.Count, gap = Dpi.S(6);
+            Rectangle anchor;
+            float mx;
+            if (dropSlot < n && (dropSlot == 0 || rects[dropSlot].Top == rects[dropSlot - 1].Top || dragPos.Y >= rects[dropSlot].Top - gap / 2))
+            { anchor = rects[dropSlot]; mx = anchor.Left - gap / 2f; }
+            else
+            { anchor = rects[Math.Max(0, dropSlot - 1)]; mx = anchor.Right + gap / 2f; }
+            using (var p = Palette.Round(new RectangleF(mx - 1.5f * u, anchor.Top + 2 * u, 3 * u, anchor.Height - 4 * u), 1.5f * u))
+            using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
+
+            // gezogener Chip folgt der Maus (halbtransparent, mit Akzentrand)
+            var src = rects[pressIndex];
+            var dr = new RectangleF(dragPos.X - (pressPoint.X - src.X) + 0.5f, dragPos.Y - (pressPoint.Y - src.Y) + 0.5f, src.Width - 1, src.Height - 1);
+            using (var p = Palette.Round(dr, src.Height / 2f))
+            {
+                using (var b = new SolidBrush(Color.FromArgb(225, Palette.SurfaceHover))) g.FillPath(b, p);
+                using (var pen = new Pen(Palette.Accent, 1.5f * u)) g.DrawPath(pen, p);
+            }
+            TextRenderer.DrawText(g, items[pressIndex], Font, Rectangle.Round(dr), Palette.Fore,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -4043,6 +4163,7 @@ namespace AVTrayController
             slMic.ValueChanged += (s, e) => SetVolume(EDataFlow.eCapture, slMic, pctMic);
             chips.ChipClicked += name => { runSet(name); RefreshState(true); };
             chips.EditClicked += () => { Hide(); editSets(Profiles.LastApplied); };
+            chips.OrderChanged += names => { Profiles.SetOrder(names); RefreshState(true); };
             btnSettings.Click += (s, e) => { Hide(); openSettings(); };
             btnQuit.Click += (s, e) => quit();
             Deactivate += (s, e) =>

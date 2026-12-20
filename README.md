@@ -104,7 +104,7 @@ Beispiel-Set „Meeting mit Headset“:
 5. Alle Kameras einschalten
 6. Wiedergabe-Lautstärke: 60 %
 
-Die **Reihenfolge** der Sets legst du im Sets-Fenster mit **↑** und **↓** fest – sie gilt im Panel, im Menü und für „zum nächsten Set wechseln“.
+Die **Reihenfolge** der Sets änderst du direkt im Panel per **Drag & Drop**: Chip mit gedrückter Maustaste an die gewünschte Stelle ziehen (ein normaler Klick führt das Set aus). Alternativ im Sets-Fenster mit **↑** und **↓**. Die Reihenfolge gilt im Panel, im Menü und für „zum nächsten Set wechseln“.
 
 Mit **„Aktuellen Zustand übernehmen“** trägt ein Set mit einem Klick ein, wie es gerade eingestellt ist: Wiedergabegerät, Mikrofon, Lautstärken, stumm/an und Kameras an/aus.
 
