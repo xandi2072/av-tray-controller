@@ -52,6 +52,7 @@ cmdtitle.set.run = Run set
 editor.empty = No commands yet.\nAdd one with “+ Command”.
 editor.add = + Command
 editor.remove = Remove
+editor.reorderHint = Order: drag by the dots or Alt+↑/↓
 add.all = Everything (cameras, sound, mics)
 add.allNoCam = Everything (sound, mics)
 add.all.off = Turn everything off

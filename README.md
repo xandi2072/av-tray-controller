@@ -82,7 +82,7 @@ Rechtsklick → **Einstellungen…**
 
 ## Sets und Befehlslisten
 
-Sets, Linksklick und Tastenkürzel führen jeweils eine **Liste von Befehlen** der Reihe nach aus.
+Sets, Linksklick und Tastenkürzel führen jeweils eine **Liste von Befehlen** der Reihe nach aus. Die Reihenfolge der Befehle änderst du per Drag & Drop an den Griff-Punkten (oder mit **Alt+↑/↓**).
 Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Klicks und Tastenkürzel: **Einstellungen → Symbole & Klicks**.
 
 | Bereich | Befehle |

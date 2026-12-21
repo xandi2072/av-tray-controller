@@ -51,6 +51,7 @@ cmdtitle.set.run = Set ausführen
 editor.empty = Noch keine Befehle.\nÜber „+ Befehl“ hinzufügen.
 editor.add = + Befehl
 editor.remove = Entfernen
+editor.reorderHint = Reihenfolge: an den Punkten ziehen oder Alt+↑/↓
 add.all = Alles (Kameras, Ton, Mikros)
 add.allNoCam = Alles (Ton, Mikros)
 add.all.off = Alles ausschalten
