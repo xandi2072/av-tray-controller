@@ -3785,16 +3785,37 @@ namespace AVTrayController
 
         bool holding;   // Maustaste auf der Meldung gedrückt: nicht ausblenden
 
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left && shown) { holding = true; Apply(255); }
-            base.OnMouseDown(e);
-        }
+        [DllImport("user32.dll")] static extern IntPtr SetCapture(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool ReleaseCapture();
 
-        protected override void OnMouseUp(MouseEventArgs e)
+        // Maus direkt auf Windows-Ebene: Das Fenster wird nicht über WinForms angezeigt (für WinForms "unsichtbar"),
+        // und ein Klick auf ein Fenster ohne Fokus kann sonst beim Aktivieren verschluckt werden.
+        protected override void WndProc(ref Message m)
         {
-            if (holding) { holding = false; HideNow(); }
-            base.OnMouseUp(e);
+            switch (m.Msg)
+            {
+                case 0x0021:   // WM_MOUSEACTIVATE: nicht aktivieren, Klick aber durchlassen
+                    m.Result = new IntPtr(3);   // MA_NOACTIVATE
+                    return;
+                case 0x0084:   // WM_NCHITTEST: die ganze Karte ist klickbar
+                    m.Result = new IntPtr(1);   // HTCLIENT
+                    return;
+                case 0x0201:   // WM_LBUTTONDOWN: festhalten
+                    if (shown)
+                    {
+                        holding = true;
+                        Apply(255);
+                        SetCapture(Handle);   // Loslassen auch außerhalb der Karte mitbekommen
+                    }
+                    return;
+                case 0x0202:   // WM_LBUTTONUP: schließen
+                    if (holding) { holding = false; ReleaseCapture(); HideNow(); }
+                    return;
+                case 0x0215:   // WM_CAPTURECHANGED: Festhalten endet (z. B. Fenster­wechsel)
+                    if (holding) { holding = false; HideNow(); }
+                    break;
+            }
+            base.WndProc(ref m);
         }
 
         void HideNow()
