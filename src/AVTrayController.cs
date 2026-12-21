@@ -3601,6 +3601,8 @@ namespace AVTrayController
         int duration = 2000;   // gesamte Sichtbarkeit in ms (inkl. Ein-/Ausblenden)
         const int MaxDetailLines = 12;
 
+        static float lineHText(Graphics g, Font f) { return g.MeasureString("Ág", f).Height; }
+
         // logische Einheit → Bildschirm-Pixel, mit Größenfaktor
         int Z(float v) { return (int)Math.Round(v * Dpi.F * scale); }
 
@@ -3621,8 +3623,9 @@ namespace AVTrayController
             get
             {
                 var cp = base.CreateParams;
-                // LAYERED | NOACTIVATE | TOOLWINDOW | TRANSPARENT (klickdurchlässig) | TOPMOST
-                cp.ExStyle |= 0x00080000 | 0x08000000 | 0x80 | 0x20 | 0x8;
+                // LAYERED | NOACTIVATE | TOOLWINDOW | TOPMOST – nicht mehr klickdurchlässig:
+                // Maustaste halten = Meldung festhalten, loslassen = schließen
+                cp.ExStyle |= 0x00080000 | 0x08000000 | 0x80 | 0x8;
                 return cp;
             }
         }
@@ -3634,7 +3637,7 @@ namespace AVTrayController
 
         // Flächige Statuskarte: farbiger Kreis mit Symbol links, fetter Text rechts, optional darunter Detailzeilen;
         // folgt Hell/Dunkel der App. Größe, Position und Dauer aus den Einstellungen.
-        public void ShowMessage(string text, List<string> details, Color accent, Glyph glyph, bool active)
+        public void ShowMessage(string text, List<OverlayLine> details, Color accent, Glyph glyph, bool active)
         {
             string sz = Settings.OverlaySize;
             scale = sz == "l" ? 1.6f : sz == "m" ? 1.3f : 1f;
@@ -3643,7 +3646,7 @@ namespace AVTrayController
             if (details != null && details.Count > MaxDetailLines)
             {
                 details = details.GetRange(0, MaxDetailLines - 1);
-                details.Add("…");
+                details.Add(new OverlayLine { Text = "…", Dim = true });
             }
             bool dark = Theme.IsDark;
             Color bg = dark ? Color.FromArgb(252, 38, 38, 38) : Color.FromArgb(252, 255, 255, 255);
@@ -3666,16 +3669,14 @@ namespace AVTrayController
                 textW = ts.Width;
                 if (details != null)
                 {
-                    lineH = g.MeasureString("Ág", detailFont).Height;
+                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(18)) + Z(5);   // Platz fürs Symbol + Luft
                     foreach (var d in details)
-                    {
-                        textW = Math.Max(textW, g.MeasureString(d, detailFont).Width);
-                    }
+                        textW = Math.Max(textW, d.Indent * Z(18) + Z(26) + g.MeasureString(d.Text, detailFont).Width);
                 }
             }
             int radius = Z(14);
             int circle = Z(40), inset = Z(12);
-            float contentH = ts.Height + (details != null ? Z(4) + details.Count * lineH : 0);
+            float contentH = ts.Height + (details != null ? Z(8) + details.Count * lineH : 0);
             int cardH = Math.Max(Z(64), (int)Math.Ceiling(contentH) + Z(24));
             int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
             int w = cardW + ShadowSize * 2, h = cardH + ShadowSize * 2;
@@ -3715,11 +3716,36 @@ namespace AVTrayController
                 using (var b = new SolidBrush(fore))
                     g.DrawString(text, font, b, tx, textTop);
                 if (details != null)
-                    using (var b = new SolidBrush(foreDim))
+                {
+                    float ly = textTop + ts.Height + Z(8);
+                    float ds = Z(18), gs2 = Z(11);
+                    foreach (var d in details)
                     {
-                        float ly = textTop + ts.Height + Z(4);
-                        foreach (var d in details) { g.DrawString(d, detailFont, b, tx, ly); ly += lineH; }
+                        float lx = tx + d.Indent * Z(18);
+                        float cy = ly + (lineH - Z(5)) / 2f;
+                        if (d.Icon != Glyph.None)
+                        {
+                            // kleiner farbiger Kreis mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
+                            var dc = new RectangleF(lx, cy - ds / 2f, ds, ds);
+                            using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
+                            Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), Color.White, d.Active);
+                        }
+                        float x0 = lx + Z(26);
+                        float ty = cy - lineHText(g, detailFont) / 2f;
+                        // "Bezeichnung: Wert" – Bezeichnung gedämpft, Wert hell; gedämpfte Zeilen ganz gedämpft
+                        int colon = d.Text.IndexOf(": ");
+                        if (d.Dim || colon < 0)
+                            using (var b = new SolidBrush(d.Dim ? foreDim : fore)) g.DrawString(d.Text, detailFont, b, x0, ty);
+                        else
+                        {
+                            string label = d.Text.Substring(0, colon + 1), value = d.Text.Substring(colon + 2);
+                            using (var b = new SolidBrush(foreDim)) g.DrawString(label, detailFont, b, x0, ty);
+                            float lw = g.MeasureString(label + " ", detailFont, PointF.Empty, StringFormat.GenericTypographic).Width;
+                            using (var b = new SolidBrush(fore)) g.DrawString(value, detailFont, b, x0 + lw + Z(4), ty);
+                        }
+                        ly += lineH;
                     }
+                }
 
                 IntPtr screen = GetDC(IntPtr.Zero);
                 memDc = CreateCompatibleDC(screen);
@@ -3757,8 +3783,31 @@ namespace AVTrayController
             ReleaseDC(IntPtr.Zero, screen);
         }
 
+        bool holding;   // Maustaste auf der Meldung gedrückt: nicht ausblenden
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && shown) { holding = true; Apply(255); }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (holding) { holding = false; HideNow(); }
+            base.OnMouseUp(e);
+        }
+
+        void HideNow()
+        {
+            anim.Stop();
+            ShowWindow(Handle, 0 /* SW_HIDE */);
+            shown = false;
+            FreeBitmap();
+        }
+
         void Animate(object sender, EventArgs e)
         {
+            if (holding) return;   // festgehalten
             double ms = (DateTime.Now - start).TotalMilliseconds;
             int fadeOut = Math.Min(300, duration / 3);
             if (ms < 150) Apply((byte)(255 * ms / 150));
@@ -5901,6 +5950,17 @@ namespace AVTrayController
 
     // ======================= Tray-Anwendung =======================
 
+    // Eine Zeile der ausführlichen Statusmeldung: kleines farbiges Symbol + Text ("Bezeichnung: Wert" wird zweifarbig)
+    class OverlayLine
+    {
+        public string Text;
+        public Glyph Icon = Glyph.None;   // None = ohne Symbol (z. B. "…")
+        public Color Color = Color.Gray;
+        public bool Active = true;
+        public bool Dim;                  // z. B. "übersprungen": gedämpft
+        public int Indent;                // Schritte eines verschachtelten Sets
+    }
+
     class Note
     {
         public string Text;
@@ -5908,7 +5968,7 @@ namespace AVTrayController
         public bool Warn;
         public Glyph Icon;
         public bool Active = true;
-        public List<string> Details;   // ausführliche Anzeige: einzelne Schritte (z. B. eines Sets)
+        public List<OverlayLine> Details;   // ausführliche Anzeige: einzelne Schritte (z. B. eines Sets)
         public Note(string text, Color color, bool warn) : this(text, color, warn, warn ? Glyph.Warning : Glyph.Check, true) { }
         public Note(string text, Color color, bool warn, Glyph icon, bool active)
         {
@@ -6565,7 +6625,7 @@ namespace AVTrayController
         }
 
         static Glyph FlowGlyph(EDataFlow flow) { return flow == EDataFlow.eRender ? Glyph.Speaker : Glyph.Mic; }
-        static string DeviceNote(EDataFlow flow, string name) { return L.T(flow == EDataFlow.eRender ? "note.playback" : "note.mic", name); }
+        static string DeviceNote(EDataFlow flow, string name) { return L.T(flow == EDataFlow.eRender ? "note.playback" : "note.mic", ShortName(name)); }
         static string NoDeviceNote(EDataFlow flow) { return L.T(flow == EDataFlow.eRender ? "note.playbackNone" : "note.micNone"); }
 
         Note NextDevice(EDataFlow flow)
@@ -6649,13 +6709,19 @@ namespace AVTrayController
         }
 
         // Jede Meldung eine Zeile; Schritte verschachtelter Sets eingerückt darunter
-        static List<string> DetailLines(List<Note> notes)
+        static List<OverlayLine> DetailLines(List<Note> notes)
         {
-            var lines = new List<string>();
+            var lines = new List<OverlayLine>();
             foreach (var n in notes)
             {
-                lines.Add(n.Text);
-                if (n.Details != null) foreach (var d in n.Details) lines.Add("    " + d);
+                lines.Add(new OverlayLine
+                {
+                    Text = n.Text, Icon = n.Icon == Glyph.None ? Glyph.Check : n.Icon, Color = n.Color, Active = n.Active,
+                    Dim = n.Color == Color.Gray
+                });
+                if (n.Details != null)
+                    foreach (var d in n.Details)
+                        lines.Add(new OverlayLine { Text = d.Text, Icon = d.Icon, Color = d.Color, Active = d.Active, Dim = d.Dim, Indent = d.Indent + 1 });
             }
             return lines;
         }
@@ -6665,7 +6731,7 @@ namespace AVTrayController
             if (notes.Count == 0 || !Settings.ShowOverlay) return;
             bool detailed = Settings.OverlayDetails;
             string text;
-            List<string> details = null;
+            List<OverlayLine> details = null;
             Color color;
             Glyph icon;
             bool active;
@@ -6705,7 +6771,12 @@ namespace AVTrayController
         void PreviewOverlay()
         {
             var n = new Note(L.T("note.set", L.T("settings.overlay.sample")), Blue, false, Glyph.Set, true);
-            n.Details = new List<string> { L.T("note.camsOff"), L.T("note.volumePlayback", 60), L.T("note.micsOn") };
+            n.Details = DetailLines(new List<Note>
+            {
+                new Note(L.T("note.camsOff"), Red, false, Glyph.Camera, false),
+                new Note(L.T("note.volumePlayback", 60), Blue, false, Glyph.Speaker, true),
+                new Note(L.T("note.micsOn"), Green, false, Glyph.Mic, true)
+            });
             ShowSummary(new List<Note> { n });
         }
 
