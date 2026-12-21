@@ -2074,7 +2074,9 @@ namespace AVTrayController
             int titleTop = two ? r.Y + Dpi.S(5) : r.Y + (r.Height - TitleH) / 2;
             float firstCenter = titleTop + TitleH / 2f;
             bool lifted = dragging && !ghost && i == pressIndex;
-            var bg = new RectangleF(r.X + 2 * u, r.Y + 1.5f * u, r.Width - 4 * u, r.Height - 3 * u);
+            // Abstände exakt wie in der Set-Liste: Die Befehlsliste sitzt 3 px weiter innen (eigener Rahmen, Abstand 4
+            // statt 1), daher hier jeweils 3 px weniger – Hinterlegung, Strich, Griff und Text liegen auf denselben Linien
+            var bg = new RectangleF(r.X, r.Y + 2 * u, r.Width, r.Height - 4 * u);
             if (ghost)
                 using (var p = Palette.Round(bg, 4 * u))
                 {
@@ -2087,15 +2089,16 @@ namespace AVTrayController
             if (i == selected && !ghost)
             {
                 float bh = 14 * u;
-                using (var p = Palette.Round(new RectangleF(r.X + 4 * u, firstCenter - bh / 2, 3 * u, bh), 1.5f * u))
+                using (var p = Palette.Round(new RectangleF(r.X + 2 * u, firstCenter - bh / 2, 3 * u, bh), 1.5f * u))
                 using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
             }
             Color fore = lifted ? Palette.Disabled : Palette.Fore, dim = lifted ? Palette.Disabled : Palette.ForeDim;
-            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(4), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
+            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(3), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
             var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
-            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(22), titleTop, Dpi.S(24), TitleH), dim,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
-            int x = r.X + Dpi.S(52), w = r.Width - Dpi.S(58);
+            // Nummer beginnt auf der Textlinie der Set-Liste; gleiche Textoptionen wie der Titel (sonst 1 px tiefer)
+            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(31), titleTop, Dpi.S(24), TitleH), dim,
+                flags | TextFormatFlags.VerticalCenter);
+            int x = r.X + Dpi.S(53), w = r.Width - Dpi.S(59);
             TextRenderer.DrawText(g, global::AVTrayController.Commands.Title(c), Font, new Rectangle(x, titleTop, w, TitleH), fore,
                 flags | TextFormatFlags.VerticalCenter);
             if (two)
