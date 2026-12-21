@@ -2096,8 +2096,8 @@ namespace AVTrayController
             SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(3), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
             var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             // Nummer beginnt auf der Textlinie der Set-Liste; gleiche Textoptionen wie der Titel (sonst 1 px tiefer)
-            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(31), titleTop, Dpi.S(24), TitleH), dim,
-                flags | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(31), titleTop, Dpi.S(24), TitleH), fore,
+                flags | TextFormatFlags.VerticalCenter);   // Nummer in Textfarbe wie der Titel (Andi)
             int x = r.X + Dpi.S(53), w = r.Width - Dpi.S(59);
             TextRenderer.DrawText(g, global::AVTrayController.Commands.Title(c), Font, new Rectangle(x, titleTop, w, TitleH), fore,
                 flags | TextFormatFlags.VerticalCenter);
