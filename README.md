@@ -64,7 +64,7 @@ Rechtsklick → **Einstellungen…**
 | Darstellung | wie Windows, hell, dunkel |
 | Rechtsklick öffnet | Schnelleinstellungen-Panel oder kompaktes Menü |
 | Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü |
-| Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten, loslassen/Klick = schließen |
+| Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
 | Start | mit Windows starten |
 | Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 | Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) |

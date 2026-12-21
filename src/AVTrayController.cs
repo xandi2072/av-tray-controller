@@ -3784,6 +3784,7 @@ namespace AVTrayController
         }
 
         bool holding;   // Maustaste auf der Meldung gedrückt: nicht ausblenden
+        Point grab;     // Abstand Mauszeiger – linke obere Ecke beim Anfassen (zum Ziehen)
 
         [DllImport("user32.dll")] static extern IntPtr SetCapture(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
@@ -3804,8 +3805,18 @@ namespace AVTrayController
                     if (shown)
                     {
                         holding = true;
+                        var c = Cursor.Position;
+                        grab = new Point(c.X - pos.X, c.Y - pos.Y);
                         Apply(255);
                         SetCapture(Handle);   // Loslassen auch außerhalb der Karte mitbekommen
+                    }
+                    return;
+                case 0x0200:   // WM_MOUSEMOVE: festgehaltene Meldung mit der Maus verschieben
+                    if (holding)
+                    {
+                        var c = Cursor.Position;
+                        pos = new NPoint { X = c.X - grab.X, Y = c.Y - grab.Y };
+                        Apply(255);
                     }
                     return;
                 case 0x0202:   // WM_LBUTTONUP: schließen
