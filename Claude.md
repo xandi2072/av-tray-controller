@@ -48,6 +48,7 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
   **AboutForm**, **SettingsForm** (Tabs „Allgemein“, „Symbole & Klicks“, „Sets“ = `SetsPage` mit `SetList` + `CommandListEditor`; ersetzt das frühere Sets-Fenster)
 
 ## Konventionen
+- Farbige Buttons (`Primary = true`) nur für Bestätigen/Abschließen (OK, Speichern, Schließen) – alle anderen neutral (Andi, 21.12.2026)
 - Selbst gezeichnete Controls: `Palette.PrepareBackground` setzt `PixelOffsetMode.Half` → Koordinate n = Pixelkante; 1-px-Rahmen auf x,5 legen, Flächen auf ganze Zahlen
 - Tray-Icons nie mit `Bitmap.GetHicon()` erzeugen (verfälscht halbtransparente Kanten) – `IconRenderer.CreateAlphaIcon` nutzen
 - Reihenfolge überall: Kamera → Ton/Wiedergabe → Mikrofon (Andi, 20.12.2026) – Schalter, Geräte, Kacheln, Symbole, Befehlsauswahl, Tooltip

@@ -1918,7 +1918,7 @@ namespace AVTrayController
             frame.Controls.Add(empty);
             Controls.Add(frame);
 
-            btnAdd = new ModernButton { Text = L.T("editor.add"), Primary = true };
+            btnAdd = new ModernButton { Text = L.T("editor.add") };   // farbig nur Bestätigen/Speichern
             btnRemove = new ModernButton { Text = L.T("editor.remove") };
             AddSideButton(btnAdd);
             AddSideButton(btnRemove);
@@ -2006,6 +2006,14 @@ namespace AVTrayController
             b.Width = ButtonWidth;
             Controls.Add(b);
             nextButtonY += 40;
+        }
+
+        // Button unten in der rechten Spalte, bündig mit der Unterkante der Liste (slot 0 = ganz unten)
+        public void AddSideButtonAtBottom(ModernButton b, int slot)
+        {
+            b.Location = new Point(Width - ButtonWidth, Height - 32 - slot * 40);
+            b.Width = ButtonWidth;
+            Controls.Add(b);
         }
 
         // alle Befehle durch neue ersetzen (z. B. aktuellen Zustand übernehmen)
@@ -2353,12 +2361,8 @@ namespace AVTrayController
             Controls.Add(tabSets);
             pageGeneral = new Panel { Location = new Point(0, 64), Width = W };
             pageIcons = new Panel { Location = new Point(0, 64), Width = W };
-            pageSets = new SetsPage(W, bold, runProfile) { Location = new Point(0, 64) };
             Controls.Add(pageGeneral);
             Controls.Add(pageIcons);
-            Controls.Add(pageSets);
-            // ungespeicherte Befehle eines Sets: beim Schließen nachfragen (Speichern / Verwerfen)
-            FormClosing += (s, e) => pageSets.ResolvePending();
 
             // ---------- Seite "Allgemein" ----------
             var p = pageGeneral;
@@ -2586,6 +2590,12 @@ namespace AVTrayController
             p.Height = y;
 
             // ---------- Schließen ----------
+            // ---------- Seite "Sets" (so hoch wie die anderen Seiten) ----------
+            pageSets = new SetsPage(W, bold, runProfile, Math.Max(pageGeneral.Height, pageIcons.Height)) { Location = new Point(0, 64) };
+            Controls.Add(pageSets);
+            // ungespeicherte Befehle eines Sets: beim Schließen nachfragen (Speichern / Verwerfen)
+            FormClosing += (s, e) => pageSets.ResolvePending();
+
             int pagesBottom = 64 + Math.Max(Math.Max(pageGeneral.Height, pageIcons.Height), pageSets.Height);
             var close = new ModernButton { Text = L.T("common.close"), Primary = true, Location = new Point(W - 16 - 98, pagesBottom + 8) };
             close.Click += (s, e) => Close();
@@ -2956,7 +2966,8 @@ namespace AVTrayController
         public bool Dirty { get { return dirty; } }
 
         // runProfile: führt ein Set aus (auch mit noch nicht gespeicherten Befehlen – zum Testen)
-        public SetsPage(int W, Font bold, Action<Profile> runProfile)
+        // pageHeight: so hoch wie die anderen Reiter – der Befehlskasten nutzt den Platz
+        public SetsPage(int W, Font bold, Action<Profile> runProfile, int pageHeight)
         {
             this.runProfile = runProfile;
             Width = W;
@@ -2971,7 +2982,8 @@ namespace AVTrayController
 
             lblCommands = new Label { Location = new Point(16, 212), AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Size = new Size(W - 32, 20) };
             Controls.Add(lblCommands);
-            editor = new CommandListEditor(W - 32, 200) { Location = new Point(16, 236), AllowSetNext = false };
+            int editorH = Math.Max(240, pageHeight - 236 - 8);
+            editor = new CommandListEditor(W - 32, editorH) { Location = new Point(16, 236), AllowSetNext = false };
             Controls.Add(editor);
             // "Zustand übernehmen" und "Testen" rechts in der Button-Spalte des Editors
             btnCurrent = new ModernButton { Text = L.T("sets.addCurrent") };
@@ -2981,11 +2993,12 @@ namespace AVTrayController
             var tips = new ToolTip();
             tips.SetToolTip(btnCurrent, L.T("sets.addCurrent.tip"));
             Disposed += (s, e) => tips.Dispose();
-            int y = 236 + editor.Height + 12;
-            btnDiscard = new ModernButton { Text = L.T("common.discard"), Location = new Point(W - 16 - 110 - 8 - 110, y), Width = 110 };
-            btnSave = new ModernButton { Text = L.T("common.save"), Primary = true, Location = new Point(W - 16 - 110, y), Width = 110 };
-            Controls.AddRange(new Control[] { btnDiscard, btnSave });
-            Height = y + 32 + 8;
+            // Verwerfen/Speichern abgesetzt unten in derselben Spalte
+            btnDiscard = new ModernButton { Text = L.T("common.discard") };
+            btnSave = new ModernButton { Text = L.T("common.save"), Primary = true };
+            editor.AddSideButtonAtBottom(btnSave, 0);
+            editor.AddSideButtonAtBottom(btnDiscard, 1);
+            Height = 236 + editor.Height + 8;
 
             list.SelectedIndexChanged += (s, e) =>
             {
