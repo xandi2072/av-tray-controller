@@ -1877,19 +1877,240 @@ namespace AVTrayController
         }
     }
 
+    // Selbst gezeichnete Befehlsliste (wie die Set-Liste): flackerfrei, Ziehen mit mitlaufender Zeile,
+    // Mausrad, Auto-Scroll beim Ziehen am Rand. Griff, Nummer und Titel stehen immer auf der ersten Zeile.
+    class CommandListView : ModernControl
+    {
+        List<Command> items = new List<Command>();
+        int selected = -1, hot = -1, scroll;      // scroll in Pixeln
+        int pressIndex = -1, dropSlot = -1, pressY, dragY;
+        bool dragging;
+        public event EventHandler SelectedIndexChanged;
+        public event Action<int, int> ItemMoved;  // von, nach (endgültige Position)
+        public event Action<int> MoveRequested;   // Alt+↑/↓
+        public event Action DeleteRequested;      // Entf
+
+        static int Pad { get { return Dpi.S(3); } }
+        static int TitleH { get { return Dpi.S(20); } }
+        // Zeilenhöhe je nach Inhalt: einzeilig / mit Gerät bzw. Wert darunter
+        static int Height1 { get { return Dpi.S(34); } }
+        static int Height2 { get { return Dpi.S(48); } }
+
+        static bool TwoLines(Command c) { return !string.IsNullOrEmpty(global::AVTrayController.Commands.Detail(c)); }
+        int RowH(int i) { return TwoLines(items[i]) ? Height2 : Height1; }
+        int RowTop(int i) { int y = 0; for (int k = 0; k < i; k++) y += RowH(k); return y; }
+        int ContentH { get { return RowTop(items.Count); } }
+        int ViewH { get { return Height - 2 * Pad; } }
+        int MaxScroll { get { return Math.Max(0, ContentH - ViewH); } }
+
+        public int SelectedIndex
+        {
+            get { return selected; }
+            set { selected = value >= 0 && value < items.Count ? value : -1; EnsureVisible(selected); Invalidate(); }
+        }
+
+        public void SetItems(List<Command> list, int select)
+        {
+            items = list;
+            hot = -1;
+            selected = select >= 0 && select < items.Count ? select : -1;
+            scroll = Math.Min(scroll, MaxScroll);
+            EnsureVisible(selected);
+            Invalidate();
+        }
+
+        void EnsureVisible(int i)
+        {
+            if (i < 0 || i >= items.Count) return;
+            int top = RowTop(i), bottom = top + RowH(i);
+            if (top < scroll) scroll = top;
+            if (bottom > scroll + ViewH) scroll = bottom - ViewH;
+            scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
+        }
+
+        int IndexAt(int y)
+        {
+            int cy = y - Pad + scroll, top = 0;
+            for (int k = 0; k < items.Count; k++) { int h = RowH(k); if (cy >= top && cy < top + h) return k; top += h; }
+            return -1;
+        }
+
+        void Select(int i)
+        {
+            if (i < 0 || i >= items.Count || i == selected) return;
+            selected = i;
+            EnsureVisible(i);
+            Invalidate();
+            if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            Focus();
+            int i = IndexAt(e.Y);
+            if (e.Button == MouseButtons.Left && i >= 0) { Select(i); pressIndex = i; pressY = e.Y; }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (pressIndex >= 0 && e.Button == MouseButtons.Left && items.Count > 1)
+            {
+                if (!dragging && Math.Abs(e.Y - pressY) > SystemInformation.DragSize.Height) { dragging = true; Capture = true; Cursor = Cursors.SizeNS; }
+                if (dragging)
+                {
+                    dragY = Math.Max(0, Math.Min(Height, e.Y));
+                    // am oberen/unteren Rand mitscrollen
+                    int edge = Dpi.S(18);
+                    if (e.Y < edge) scroll = Math.Max(0, scroll - Dpi.S(8));
+                    else if (e.Y > Height - edge) scroll = Math.Min(MaxScroll, scroll + Dpi.S(8));
+                    // Einfügestelle: vor dem ersten Befehl, dessen Mitte unter der Maus liegt – sonst ans Ende
+                    int cy = dragY - Pad + scroll, top = 0, slot = items.Count;
+                    for (int k = 0; k < items.Count; k++) { int h = RowH(k); if (cy < top + h / 2) { slot = k; break; } top += h; }
+                    dropSlot = slot;
+                    Invalidate();
+                    base.OnMouseMove(e);
+                    return;
+                }
+            }
+            int hh = IndexAt(e.Y);
+            if (hh != hot) { hot = hh; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                int from = pressIndex, to = dropSlot;
+                EndDrag();
+                if (to > from) to--;
+                if (from >= 0 && to >= 0 && to != from && ItemMoved != null) ItemMoved(from, to);
+            }
+            pressIndex = -1;
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e) { if (dragging && !Capture) EndDrag(); base.OnMouseCaptureChanged(e); }
+
+        void EndDrag() { dragging = false; dropSlot = -1; if (Capture) Capture = false; Cursor = Cursors.Default; Invalidate(); }
+
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            scroll = Math.Max(0, Math.Min(MaxScroll, scroll - Math.Sign(e.Delta) * Dpi.S(40)));
+            Invalidate();
+            base.OnMouseWheel(e);
+        }
+
+        protected override bool IsInputKey(Keys k)
+        {
+            var kc = k & Keys.KeyCode;
+            return kc == Keys.Up || kc == Keys.Down || kc == Keys.Home || kc == Keys.End || base.IsInputKey(k);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int d = e.KeyCode == Keys.Up ? -1 : e.KeyCode == Keys.Down ? 1 : 0;
+            if (d != 0)
+            {
+                if (e.Alt) { if (MoveRequested != null) MoveRequested(d); }
+                else Select(Math.Max(0, selected + d));
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Home) { Select(0); e.Handled = true; }
+            else if (e.KeyCode == Keys.End) { Select(items.Count - 1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Delete && DeleteRequested != null) { DeleteRequested(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Palette.Surface);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            float u = Dpi.F;
+            bool bar = MaxScroll > 0;
+            int rowW = Width - (bar ? Dpi.S(10) : 0);
+            using (var small = new Font(Font.FontFamily, Font.Size - 0.75f))
+            {
+                int y = Pad - scroll;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    int h = RowH(i);
+                    if (y + h >= 0 && y < Height)
+                        DrawRow(g, small, i, new Rectangle(0, y, rowW, h), false);
+                    y += h;
+                }
+                if (dragging && pressIndex >= 0)
+                {
+                    // Einfügestelle als waagerechter Akzentstrich, gezogene Zeile folgt der Maus
+                    float ly = Pad - scroll + (dropSlot < items.Count ? RowTop(dropSlot) : ContentH);
+                    ly = Math.Max(Pad, Math.Min(Height - Pad, ly));
+                    using (var p = Palette.Round(new RectangleF(4 * u, ly - 1.5f * u, rowW - 8 * u, 3 * u), 1.5f * u))
+                    using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
+                    int gh = RowH(pressIndex);
+                    DrawRow(g, small, pressIndex, new Rectangle(0, dragY - gh / 2, rowW, gh), true);
+                }
+            }
+            if (bar)
+            {
+                // schmale Scrollleiste im Stil der übrigen Elemente
+                int view = ViewH, thumbH = Math.Max(Dpi.S(24), view * view / Math.Max(1, ContentH));
+                float ty = Pad + (view - thumbH) * (float)scroll / MaxScroll;
+                using (var p = Palette.Round(new RectangleF(Width - Dpi.S(6), ty, 3 * u, thumbH), 1.5f * u))
+                using (var b = new SolidBrush(Color.FromArgb(140, Palette.ForeDim))) g.FillPath(b, p);
+            }
+        }
+
+        void DrawRow(Graphics g, Font small, int i, Rectangle r, bool ghost)
+        {
+            float u = Dpi.F;
+            var c = items[i];
+            bool two = TwoLines(c);
+            // erste Zeile: einzeilig mittig, zweizeilig oben – Griff, Nummer, Titel und Auswahlstrich richten sich danach
+            int titleTop = two ? r.Y + Dpi.S(5) : r.Y + (r.Height - TitleH) / 2;
+            float firstCenter = titleTop + TitleH / 2f;
+            bool lifted = dragging && !ghost && i == pressIndex;
+            var bg = new RectangleF(r.X + 2 * u, r.Y + 1.5f * u, r.Width - 4 * u, r.Height - 3 * u);
+            if (ghost)
+                using (var p = Palette.Round(bg, 4 * u))
+                {
+                    using (var b = new SolidBrush(Color.FromArgb(235, Palette.SurfaceHover))) g.FillPath(b, p);
+                    using (var pen = new Pen(Palette.Accent, 1.5f * u)) g.DrawPath(pen, p);
+                }
+            else if (i == selected || (i == hot && !dragging))
+                using (var p = Palette.Round(bg, 4 * u))
+                using (var b = new SolidBrush(Palette.SurfaceHover)) g.FillPath(b, p);
+            if (i == selected && !ghost)
+            {
+                float bh = 14 * u;
+                using (var p = Palette.Round(new RectangleF(r.X + 4 * u, firstCenter - bh / 2, 3 * u, bh), 1.5f * u))
+                using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
+            }
+            Color fore = lifted ? Palette.Disabled : Palette.Fore, dim = lifted ? Palette.Disabled : Palette.ForeDim;
+            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(4), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
+            var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(22), titleTop, Dpi.S(24), TitleH), dim,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
+            int x = r.X + Dpi.S(52), w = r.Width - Dpi.S(58);
+            TextRenderer.DrawText(g, global::AVTrayController.Commands.Title(c), Font, new Rectangle(x, titleTop, w, TitleH), fore,
+                flags | TextFormatFlags.VerticalCenter);
+            if (two)
+                TextRenderer.DrawText(g, global::AVTrayController.Commands.Detail(c), small, new Rectangle(x, titleTop + TitleH, w, Dpi.S(18)), dim,
+                    flags | TextFormatFlags.Top);
+        }
+    }
+
     class CommandListEditor : Control
     {
-        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
-        static extern int SetWindowTheme(IntPtr hwnd, string appName, string idList);
-
         readonly RoundFrame frame;
-        readonly ListBox list;
+        readonly CommandListView list;
         readonly Label empty;
         readonly ModernButton btnAdd, btnRemove;
         List<Command> cmds = new List<Command>();
-        // Drag & Drop wie in der Set-Liste: an den Griff-Punkten ziehen, Alt+↑/↓ per Tastatur
-        int pressIndex = -1, dropSlot = -1, pressY;
-        bool dragging;
         public event EventHandler Changed;
         public string ExcludeSet;   // Set, das gerade bearbeitet wird (nicht sich selbst aufrufen)
         public bool AllowSetNext = true;   // "Zum nächsten Set wechseln" anbieten (nur bei Klicks/Tastenkürzel sinnvoll)
@@ -1904,11 +2125,7 @@ namespace AVTrayController
             int lw = width - ButtonWidth - 8;
 
             frame = new RoundFrame { Location = new Point(0, 0), Size = new Size(lw, listHeight) };
-            list = new ListBox
-            {
-                BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
-                IntegralHeight = false, Location = new Point(5, 5), Size = new Size(lw - 10, listHeight - 10)
-            };
+            list = new CommandListView { Location = new Point(4, 4), Size = new Size(lw - 8, listHeight - 8) };
             empty = new Label
             {
                 Text = L.T("editor.empty"), AutoSize = false,
@@ -1925,70 +2142,17 @@ namespace AVTrayController
 
             btnAdd.Click += (s, e) => ShowAddMenu();
             btnRemove.Click += (s, e) => RemoveSelected();
-            list.MouseDown += (s, e) =>
+            list.SelectedIndexChanged += (s, e) => UpdateButtons();
+            list.ItemMoved += (from, to) =>
             {
-                int i = list.IndexFromPoint(e.Location);
-                pressIndex = e.Button == MouseButtons.Left && i >= 0 && i < cmds.Count ? i : -1;
-                pressY = e.Y;
+                var c = cmds[from];
+                cmds.RemoveAt(from);
+                cmds.Insert(to, c);
+                Rebuild(to);
+                Fire();
             };
-            list.MouseMove += (s, e) =>
-            {
-                if (pressIndex < 0 || e.Button != MouseButtons.Left || cmds.Count < 2) return;
-                if (!dragging && Math.Abs(e.Y - pressY) > SystemInformation.DragSize.Height) { dragging = true; list.Cursor = Cursors.SizeNS; }
-                if (!dragging) return;
-                // Einfügestelle: vor dem ersten Befehl, dessen Mitte unter der Maus liegt – sonst ans Ende
-                int slot = cmds.Count;
-                for (int k = 0; k < cmds.Count; k++)
-                {
-                    var r = list.GetItemRectangle(k);
-                    if (e.Y < r.Top + r.Height / 2) { slot = k; break; }
-                }
-                if (slot != dropSlot) { dropSlot = slot; list.Invalidate(); }
-            };
-            list.MouseUp += (s, e) =>
-            {
-                if (dragging)
-                {
-                    int from = pressIndex, to = dropSlot;
-                    dragging = false;
-                    dropSlot = -1;
-                    list.Cursor = Cursors.Default;
-                    if (to > from) to--;
-                    if (from >= 0 && to >= 0 && to != from)
-                    {
-                        var c = cmds[from];
-                        cmds.RemoveAt(from);
-                        cmds.Insert(to, c);
-                        Rebuild(to);
-                        Fire();
-                    }
-                    else list.Invalidate();
-                }
-                pressIndex = -1;
-            };
-            list.DrawItem += DrawItem;
-            list.MeasureItem += (s, e) =>
-            {
-                bool twoLines = e.Index >= 0 && e.Index < cmds.Count
-                    && !string.IsNullOrEmpty(global::AVTrayController.Commands.Detail(cmds[e.Index]));
-                e.ItemHeight = Dpi.S(twoLines ? 48 : 34);
-            };
-            list.SelectedIndexChanged += (s, e) =>
-            {
-                // beim Ziehen bleibt der gezogene Befehl ausgewählt (die ListBox würde sonst mitwandern)
-                if (dragging && pressIndex >= 0 && list.SelectedIndex != pressIndex) { list.SelectedIndex = pressIndex; return; }
-                UpdateButtons();
-            };
-            list.KeyDown += (s, e) =>
-            {
-                if (e.KeyCode == Keys.Delete) RemoveSelected();
-                else if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
-                {
-                    MoveSelected(e.KeyCode == Keys.Up ? -1 : 1);
-                    e.Handled = e.SuppressKeyPress = true;
-                }
-            };
-            list.HandleCreated += (s, e) => ApplyTheme();
+            list.MoveRequested += d => MoveSelected(d);
+            list.DeleteRequested += () => RemoveSelected();
 
             Rebuild(-1);
         }
@@ -2063,11 +2227,7 @@ namespace AVTrayController
 
         void Rebuild(int select)
         {
-            list.BeginUpdate();
-            list.Items.Clear();
-            foreach (var c in cmds) list.Items.Add(c.Label);
-            list.EndUpdate();
-            if (select >= 0 && select < cmds.Count) list.SelectedIndex = select;
+            list.SetItems(cmds, select);
             empty.Visible = cmds.Count == 0;
             list.Visible = cmds.Count > 0;
             UpdateButtons();
@@ -2078,6 +2238,8 @@ namespace AVTrayController
             int i = list.SelectedIndex;
             btnAdd.Enabled = Enabled;
             btnRemove.Enabled = Enabled && i >= 0;
+            btnAdd.Invalidate();
+            btnRemove.Invalidate();
         }
 
         protected override void OnEnabledChanged(EventArgs e)
@@ -2088,68 +2250,11 @@ namespace AVTrayController
 
         public void ApplyTheme()
         {
-            list.BackColor = Palette.Surface;
-            list.ForeColor = Palette.Fore;
             empty.BackColor = Palette.Surface;
             empty.ForeColor = Palette.ForeDim;
-            if (list.IsHandleCreated)
-                try { SetWindowTheme(list.Handle, Palette.Dark ? "DarkMode_Explorer" : "Explorer", null); }
-                catch (Exception) { }
             list.Invalidate();
             frame.Invalidate();
             foreach (Control c in Controls) c.Invalidate();
-        }
-
-        void DrawItem(object sender, DrawItemEventArgs e)
-        {
-            if (e.Index < 0 || e.Index >= cmds.Count) return;
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            var r = e.Bounds;
-            float u = Dpi.F;
-            using (var b = new SolidBrush(Palette.Surface)) g.FillRectangle(b, r);
-            bool sel = (e.State & DrawItemState.Selected) != 0;
-            if (sel)
-            {
-                Color selColor = Palette.Dark ? Color.FromArgb(62, 62, 62) : Color.FromArgb(232, 232, 232);
-                using (var p = Palette.Round(new RectangleF(r.X + u, r.Y + u, r.Width - 2 * u, r.Height - 2 * u), 4 * u))
-                using (var b = new SolidBrush(selColor)) g.FillPath(b, p);
-                using (var p = Palette.Round(new RectangleF(r.X + 2 * u, r.Y + 12 * u, 3 * u, r.Height - 24 * u), 1.5f * u))
-                using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
-            }
-            var c = cmds[e.Index];
-            bool lifted = dragging && e.Index == pressIndex;   // der gezogene Befehl bleibt blass an seinem Platz
-            Color fore = lifted ? Palette.Disabled : Palette.Fore, dim = lifted ? Palette.Disabled : Palette.ForeDim;
-            string title = global::AVTrayController.Commands.Title(c);
-            string detail = global::AVTrayController.Commands.Detail(c);
-            var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
-            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(4), r.Y, Dpi.S(30), r.Height), dim);
-            int x = r.X + Dpi.S(52), w = r.Width - Dpi.S(60);
-            TextRenderer.DrawText(g, (e.Index + 1) + ".", list.Font, new Rectangle(r.X + Dpi.S(22), r.Y, Dpi.S(24), r.Height),
-                dim, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
-            if (string.IsNullOrEmpty(detail))
-            {
-                TextRenderer.DrawText(g, title, list.Font, new Rectangle(x, r.Y, w, r.Height), fore, flags | TextFormatFlags.VerticalCenter);
-            }
-            else
-            {
-                // Zweizeilig: Befehl oben, Gerät/Wert darunter in gedämpfter Farbe
-                int half = r.Height / 2;
-                TextRenderer.DrawText(g, title, list.Font, new Rectangle(x, r.Y + Dpi.S(3), w, half - Dpi.S(1)),
-                    fore, flags | TextFormatFlags.Bottom);
-                using (var small = new Font(list.Font.FontFamily, list.Font.Size - 0.75f))
-                    TextRenderer.DrawText(g, detail, small, new Rectangle(x, r.Y + half + Dpi.S(1), w, half - Dpi.S(4)),
-                        dim, flags | TextFormatFlags.Top);
-            }
-            // Einfügestelle: Akzentstrich über dem Ziel-Befehl bzw. unter dem letzten
-            bool lineTop = dragging && e.Index == dropSlot;
-            bool lineBottom = dragging && dropSlot == cmds.Count && e.Index == cmds.Count - 1;
-            if (lineTop || lineBottom)
-            {
-                float ly = lineTop ? r.Y : r.Bottom - 3 * u;
-                using (var p = Palette.Round(new RectangleF(r.X + 4 * u, ly, r.Width - 8 * u, 3 * u), 1.5f * u))
-                using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
-            }
         }
 
         // ---------- Menü "+ Befehl" ----------
