@@ -1894,15 +1894,20 @@ namespace AVTrayController
         public string ExcludeSet;   // Set, das gerade bearbeitet wird (nicht sich selbst aufrufen)
         public bool AllowSetNext = true;   // "Zum nächsten Set wechseln" anbieten (nur bei Klicks/Tastenkürzel sinnvoll)
 
+        // Aufbau wie die Set-Liste: Liste links, Buttons rechts in einer Spalte (ButtonWidth breit)
+        public const int ButtonWidth = 150;
+        int nextButtonY;
+
         public CommandListEditor(int width, int listHeight)
         {
-            Size = new Size(width, listHeight + 42);
+            Size = new Size(width, listHeight);
+            int lw = width - ButtonWidth - 8;
 
-            frame = new RoundFrame { Location = new Point(0, 0), Size = new Size(width, listHeight) };
+            frame = new RoundFrame { Location = new Point(0, 0), Size = new Size(lw, listHeight) };
             list = new ListBox
             {
                 BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
-                IntegralHeight = false, Location = new Point(5, 5), Size = new Size(width - 10, listHeight - 10)
+                IntegralHeight = false, Location = new Point(5, 5), Size = new Size(lw - 10, listHeight - 10)
             };
             empty = new Label
             {
@@ -1913,15 +1918,10 @@ namespace AVTrayController
             frame.Controls.Add(empty);
             Controls.Add(frame);
 
-            int y = listHeight + 10;
-            btnAdd = new ModernButton { Text = L.T("editor.add"), Primary = true, Location = new Point(0, y), Width = 130 };
-            btnRemove = new ModernButton { Text = L.T("editor.remove"), Location = new Point(138, y), Width = 130 };
-            var hint = new Label
-            {
-                Text = L.T("editor.reorderHint"), Tag = "dim", AutoSize = false, UseMnemonic = false, TextAlign = ContentAlignment.MiddleRight,
-                Location = new Point(276, y - 2), Size = new Size(Math.Max(60, width - 276), 36)
-            };
-            Controls.AddRange(new Control[] { btnAdd, btnRemove, hint });
+            btnAdd = new ModernButton { Text = L.T("editor.add"), Primary = true };
+            btnRemove = new ModernButton { Text = L.T("editor.remove") };
+            AddSideButton(btnAdd);
+            AddSideButton(btnRemove);
 
             btnAdd.Click += (s, e) => ShowAddMenu();
             btnRemove.Click += (s, e) => RemoveSelected();
@@ -1997,6 +1997,23 @@ namespace AVTrayController
         {
             get { return global::AVTrayController.Commands.CloneList(cmds); }
             set { cmds = value == null ? new List<Command>() : global::AVTrayController.Commands.CloneList(value); Rebuild(-1); }
+        }
+
+        // weiterer Button in der rechten Spalte, unter den vorhandenen (z. B. "Zustand übernehmen", "Testen")
+        public void AddSideButton(ModernButton b)
+        {
+            b.Location = new Point(Width - ButtonWidth, nextButtonY);
+            b.Width = ButtonWidth;
+            Controls.Add(b);
+            nextButtonY += 40;
+        }
+
+        // alle Befehle durch neue ersetzen (z. B. aktuellen Zustand übernehmen)
+        public void ReplaceAll(IEnumerable<Command> items)
+        {
+            cmds = new List<Command>(items);
+            Rebuild(cmds.Count > 0 ? 0 : -1);
+            Fire();
         }
 
         public void AddRange(IEnumerable<Command> items)
@@ -2251,14 +2268,14 @@ namespace AVTrayController
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(W, 420);
+            ClientSize = new Size(W, 364);
 
             Controls.Add(new Label { Text = L.T("settings.commands"), Location = new Point(16, 16), AutoSize = true });
             editor = new CommandListEditor(W - 32, 260) { Location = new Point(16, 40), Commands = cmds };
             Controls.Add(editor);
 
-            var cancel = new ModernButton { Text = L.T("common.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(W - 16 - 110 - 8 - 110, 372), Width = 110 };
-            var save = new ModernButton { Text = L.T("common.save"), Primary = true, DialogResult = DialogResult.OK, Location = new Point(W - 16 - 110, 372), Width = 110 };
+            var cancel = new ModernButton { Text = L.T("common.cancel"), DialogResult = DialogResult.Cancel, Location = new Point(W - 16 - 110 - 8 - 110, 316), Width = 110 };
+            var save = new ModernButton { Text = L.T("common.save"), Primary = true, DialogResult = DialogResult.OK, Location = new Point(W - 16 - 110, 316), Width = 110 };
             Controls.Add(cancel);
             Controls.Add(save);
             AcceptButton = save;
@@ -2944,30 +2961,30 @@ namespace AVTrayController
             this.runProfile = runProfile;
             Width = W;
             Controls.Add(new Label { Text = L.T("settings.tab.sets"), Location = new Point(16, 8), AutoSize = true, Font = bold });
-            int bw = 140, bx = W - 16 - bw, lw = bx - 8 - 16;
+            int bw = CommandListEditor.ButtonWidth, bx = W - 16 - bw, lw = bx - 8 - 16;   // gleiche Spalten wie der Befehlseditor
             list = new SetList { Location = new Point(16, 36), Size = new Size(lw, 5 * 32 + 2), EmptyText = L.T("sets.none") };
             Controls.Add(list);
             btnNew = new ModernButton { Text = L.T("sets.new"), Location = new Point(bx, 36), Width = bw };
             btnRename = new ModernButton { Text = L.T("sets.rename"), Location = new Point(bx, 76), Width = bw };
             btnDelete = new ModernButton { Text = L.T("sets.delete"), Location = new Point(bx, 116), Width = bw };
             Controls.AddRange(new Control[] { btnNew, btnRename, btnDelete });
-            Controls.Add(new Label
-            {
-                Text = L.T("sets.reorderHint"), Tag = "dim", AutoSize = false, UseMnemonic = false,
-                Location = new Point(bx, 156), Size = new Size(bw, 44)
-            });
 
             lblCommands = new Label { Location = new Point(16, 212), AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Size = new Size(W - 32, 20) };
             Controls.Add(lblCommands);
             editor = new CommandListEditor(W - 32, 200) { Location = new Point(16, 236), AllowSetNext = false };
             Controls.Add(editor);
-            int y = 236 + editor.Height + 8;
-            btnCurrent = new ModernButton { Text = L.T("sets.addCurrent"), Location = new Point(16, y), Width = 240 };
-            btnRun = new ModernButton { Text = L.T("sets.test"), Location = new Point(264, y), Width = 130 };
-            y += 44;
+            // "Zustand übernehmen" und "Testen" rechts in der Button-Spalte des Editors
+            btnCurrent = new ModernButton { Text = L.T("sets.addCurrent") };
+            btnRun = new ModernButton { Text = L.T("sets.test") };
+            editor.AddSideButton(btnCurrent);
+            editor.AddSideButton(btnRun);
+            var tips = new ToolTip();
+            tips.SetToolTip(btnCurrent, L.T("sets.addCurrent.tip"));
+            Disposed += (s, e) => tips.Dispose();
+            int y = 236 + editor.Height + 12;
             btnDiscard = new ModernButton { Text = L.T("common.discard"), Location = new Point(W - 16 - 110 - 8 - 110, y), Width = 110 };
             btnSave = new ModernButton { Text = L.T("common.save"), Primary = true, Location = new Point(W - 16 - 110, y), Width = 110 };
-            Controls.AddRange(new Control[] { btnCurrent, btnRun, btnDiscard, btnSave });
+            Controls.AddRange(new Control[] { btnDiscard, btnSave });
             Height = y + 32 + 8;
 
             list.SelectedIndexChanged += (s, e) =>
@@ -3097,7 +3114,7 @@ namespace AVTrayController
             ReloadSets(null);
         }
 
-        // Übernimmt den aktuellen Zustand als Befehle: Geräte, Lautstärken, stumm/an, Kameras
+        // Übernimmt den aktuellen Zustand als Befehle (ersetzt die bisherigen): Geräte, Lautstärken, stumm/an, Kameras
         void AddCurrentState()
         {
             var add = new List<Command>();
@@ -3121,7 +3138,8 @@ namespace AVTrayController
             if (total > 0) add.Add(new Command(muted == total ? Commands.SoundMute : Commands.SoundUnmute));
             if (cams.Count > 0) add.Add(new Command(Camera.IsOn ? Commands.CamOn : Commands.CamOff));
 
-            if (add.Count > 0) editor.AddRange(add);
+            // ersetzt die bisherigen Befehle (vorher wurde angehängt); rückgängig mit "Verwerfen"
+            if (add.Count > 0) editor.ReplaceAll(add);
         }
     }
 

@@ -106,7 +106,7 @@ Beispiel-Set „Meeting mit Headset“:
 
 Die **Reihenfolge** der Sets änderst du direkt im Panel per **Drag & Drop**: Chip mit gedrückter Maustaste an die gewünschte Stelle ziehen (ein normaler Klick führt das Set aus). Alternativ unter **Einstellungen → Sets**: an den Griff-Punkten ziehen oder mit **Alt+↑/↓** verschieben. Die Reihenfolge gilt im Panel, im Menü und für „zum nächsten Set wechseln“.
 
-Mit **„Aktuellen Zustand übernehmen“** trägt ein Set mit einem Klick ein, wie es gerade eingestellt ist: Wiedergabegerät, Mikrofon, Lautstärken, stumm/an und Kameras an/aus.
+Mit **„Zustand übernehmen“** ersetzt du die Befehle eines Sets mit einem Klick durch das, was gerade eingestellt ist: Wiedergabegerät, Mikrofon, Lautstärken, stumm/an und Kameras an/aus.
 
 ## Hinweise zu Kameras
 
