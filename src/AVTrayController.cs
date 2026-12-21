@@ -2298,6 +2298,23 @@ namespace AVTrayController
         }
     }
 
+    // Feine Trennlinie zwischen Gruppen in den Einstellungen (1 Bildpixel, Rahmenfarbe)
+    class SeparatorLine : Control
+    {
+        public SeparatorLine()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            TabStop = false;
+            Height = 1;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Parent != null ? Parent.BackColor : Palette.Window);
+            using (var b = new SolidBrush(Palette.Border)) e.Graphics.FillRectangle(b, 0, 0, Width, 1);
+        }
+    }
+
     // Vorschau eines Tray-Symbols in Originalgröße (16 px logisch), passend zur hellen/dunklen Darstellung des Fensters
     class TrayIconPreview : Control
     {
@@ -2395,6 +2412,7 @@ namespace AVTrayController
 
             // Statusmeldungen: an/aus, Position, Größe, Anzeigedauer, ausführlich
             int gy = 172;
+            Separator(p, gy - 12);
             p.Controls.Add(Header(L.T("settings.messages"), 16, gy));
             var overlay = new ToggleSwitch { Text = L.T("settings.overlay"), Checked = Settings.ShowOverlay, Location = new Point(16, gy + 30), Width = W - 32 };
             p.Controls.Add(overlay);
@@ -2423,6 +2441,7 @@ namespace AVTrayController
             gy += 66;
             gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
 
+            Separator(p, gy - 8);
             p.Controls.Add(Header(L.T("settings.startup"), 16, gy));
             var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = Col };
             p.Controls.Add(auto);
@@ -2437,9 +2456,10 @@ namespace AVTrayController
                 Settings.VolumeSound = Settings.VolumeSounds[volumeSound.SelectedIndex];
                 VolumeFeedback.Play();   // gleich anhören
             };
-            gy += 72;
+            gy += 80;
 
             // Kameras: Steuerung an/aus (braucht Admin-Rechte); Admin-Start gehört nur hierher
+            Separator(p, gy - 10);
             p.Controls.Add(Header(L.T("settings.cameras"), 16, gy));
             var camControl = new ToggleSwitch { Text = L.T("settings.cameras.control"), Checked = Settings.CameraControl, Location = new Point(16, gy + 30), Width = W - 32 };
             var admin = new ToggleSwitch { Text = L.T("menu.adminStart"), Checked = adminEnabled(), Location = new Point(16, gy + 62), Width = W - 32 };
@@ -2525,6 +2545,7 @@ namespace AVTrayController
             }
 
             y += 16;
+            Separator(p, y - 8);
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
             // Symbolstil: 0 = wie Windows, 1–4 = farbig mit Effekt (einfarbig, Verlauf, Glanz, starker Glanz)
             var iconStyle = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
@@ -2575,6 +2596,7 @@ namespace AVTrayController
             // "Eigene Farbe" erneut gewählt: Farbauswahl wieder öffnen, um die Farbe zu ändern
             iconColor.Reselected += (s, e) => { if (iconColor.SelectedIndex >= TrayIcons.ColorPresets.Length) colorChosen(s, e); };
             y += 80;
+            Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
             var live = new ToggleSwitch { Text = L.T("settings.live.text"), Checked = TrayIcons.LiveWarning, Location = new Point(16, y + 30), Width = W - 32 };
             var liveMsg = new ToggleSwitch { Text = L.T("settings.live.messages"), Checked = TrayIcons.LiveMessages, Location = new Point(16, y + 62), Width = W - 32 };
@@ -2584,6 +2606,7 @@ namespace AVTrayController
             liveMsg.CheckedChanged += (s, e) => TrayIcons.LiveMessages = liveMsg.Checked;
             y = AddHint(p, L.T("settings.live.hint"), y + 98) + 16;
 
+            Separator(p, y - 8);
             p.Controls.Add(Header(L.T("settings.hotkey"), 16, y));
             y += 32;
             y = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), y);
@@ -2679,6 +2702,11 @@ namespace AVTrayController
         static string IconName(string kind)
         {
             return L.T(kind == TrayIcons.App ? "settings.icons.app" : kind == TrayIcons.Mic ? "qp.mic" : kind == TrayIcons.Sound ? "qp.sound" : "qp.camera");
+        }
+
+        void Separator(Control parent, int y)
+        {
+            parent.Controls.Add(new SeparatorLine { Location = new Point(16, y), Width = W - 32 });
         }
 
         Label Header(string text, int x, int y)
