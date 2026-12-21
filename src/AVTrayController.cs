@@ -2037,7 +2037,8 @@ namespace AVTrayController
             bool bar = MaxScroll > 0;
             int rowW = Width - (bar ? Dpi.S(10) : 0);
             // Titel-Einzug nach der breitesten Nummer der Liste: nah an "1."–"9.", ab 10 Befehlen für alle etwas weiter rechts
-            numberW = TextRenderer.MeasureText(g, items.Count + ".", Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            // gemessen wie gezeichnet (mit dem üblichen Innenabstand von TextRenderer)
+            numberW = TextRenderer.MeasureText(g, items.Count + ".", Font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
             using (var small = new Font(Font.FontFamily, Font.Size - 0.75f))
             {
                 int y = Pad - scroll;
@@ -2100,9 +2101,11 @@ namespace AVTrayController
             SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(3), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
             var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             // Nummer beginnt auf der Textlinie der Set-Liste; gleiche Textoptionen wie der Titel (sonst 1 px tiefer)
-            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(31), titleTop, Dpi.S(24), TitleH), fore,
-                flags | TextFormatFlags.VerticalCenter);   // Nummer in Textfarbe wie der Titel (Andi)
-            int x = r.X + Dpi.S(31) + numberW + Dpi.S(7), w = r.Right - Dpi.S(6) - x;
+            // Nummer in Textfarbe wie der Titel (Andi); Feld genau so breit wie die größte Nummer – nie abgeschnitten
+            TextRenderer.DrawText(g, (i + 1) + ".", Font, new Rectangle(r.X + Dpi.S(31), titleTop, numberW, TitleH), fore,
+                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+            // Titel direkt dahinter: Innenabstände von Nummer und Titel ergeben zusammen gut 6 px Luft
+            int x = r.X + Dpi.S(31) + numberW, w = r.Right - Dpi.S(6) - x;
             TextRenderer.DrawText(g, global::AVTrayController.Commands.Title(c), Font, new Rectangle(x, titleTop, w, TitleH), fore,
                 flags | TextFormatFlags.VerticalCenter);
             if (two)
