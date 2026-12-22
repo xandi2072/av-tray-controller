@@ -45,7 +45,7 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
   optionale Symbole Mic/Ton/Kamera (Glyphen aus „Segoe Fluent Icons“ bzw. „Segoe MDL2 Assets“, Fallback selbst
   gezeichnet). Stile: „Wie Windows“ oder farbig (`TrayIcons.Effect` flat/gradient/gloss/glossStrong, `TrayIcons.ColorSetting` "accent" oder #RRGGBB, Auswahl per `ColorSwatches` (zwei Zeilen: Akzentfarbe / eigene Farbe, Klick auf eigene öffnet immer das `ColorGrid`-Popup; Andi wollte bewusst keine anklickbaren Vorgaben), letzte eigene Farbe in `IconColorCustom`; `IconRenderer.Adapt` hält die Farbe lesbar, `GlossAt`/`Tint` färben; `TrayIcons.Look`, Registry `IconLook`; Akzentstrich und eigene Pixel-Symbole ausprobiert und verworfen; alter Wert `IconStyle` wird gelöscht, Farbig/Warnfarbe bewusst entfernt); roter Live-Punkt an Mic/Kamera; am App-Symbol nur, wenn das zuständige Symbol fehlt (ausgeblendet/Kamerasteuerung aus). `TrayIcons.LiveMessages`: Statusmeldung bei Nutzungsbeginn
 - **TrayHintForm** („Symbole in die Taskleiste holen“, mit „Nicht mehr anzeigen“ + Schalter in den Einstellungen),
-  **AboutForm**, **SettingsForm** (Tabs „Allgemein“, „Symbole & Klicks“, „Sets“ = `SetsPage` mit `SetList` + `CommandListEditor`; ersetzt das frühere Sets-Fenster)
+  **AboutForm**, **SettingsForm** (Tabs „Allgemein“, „Taskleiste & Kürzel“, „Sets“ = `SetsPage` mit `SetList` + `CommandListEditor`; ersetzt das frühere Sets-Fenster)
 
 ## Konventionen
 - Farbige Buttons (`Primary = true`) nur für Bestätigen/Abschließen (OK, Speichern, Schließen) – alle anderen neutral (Andi, 21.12.2026)

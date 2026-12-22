@@ -69,7 +69,7 @@ Rechtsklick → **Einstellungen…**
 | Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 | Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) |
 
-**Symbole & Klicks**
+**Taskleiste & Kürzel**
 
 | Option | Auswahl |
 |---|---|
@@ -83,7 +83,7 @@ Rechtsklick → **Einstellungen…**
 ## Sets und Befehlslisten
 
 Sets, Linksklick und Tastenkürzel führen jeweils eine **Liste von Befehlen** der Reihe nach aus. Die Reihenfolge der Befehle änderst du per Drag & Drop an den Griff-Punkten (oder mit **Alt+↑/↓**).
-Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Klicks und Tastenkürzel: **Einstellungen → Symbole & Klicks**.
+Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Klicks und Tastenkürzel: **Einstellungen → Taskleiste & Kürzel**.
 
 | Bereich | Befehle |
 |---|---|

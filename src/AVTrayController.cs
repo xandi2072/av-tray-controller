@@ -2857,7 +2857,7 @@ namespace AVTrayController
         readonly List<KeyValuePair<string, string>> languages;
         readonly Panel pageGeneral, pageIcons;
         readonly SetsPage pageSets;
-        // Kamera-Zeile auf "Symbole & Klicks": ausgegraut, wenn die Kamerasteuerung aus ist
+        // Kamera-Zeile auf "Taskleiste & Kürzel": ausgegraut, wenn die Kamerasteuerung aus ist
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
         readonly ModernButton tabGeneral, tabIcons, tabSets;
@@ -2988,7 +2988,7 @@ namespace AVTrayController
                             L.T("settings.cameras.hint"), gy + 98);
             p.Height = gy + 8;
 
-            // ---------- Seite "Symbole & Klicks" ----------
+            // ---------- Seite "Taskleiste & Kürzel" ----------
             p = pageIcons;
             p.Controls.Add(Header(L.T("settings.icons"), 16, 8));
             int y = 40;
