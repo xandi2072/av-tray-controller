@@ -2980,10 +2980,9 @@ namespace AVTrayController
             y += 16;
             Separator(p, y - 8);
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
-            // Symbolstil: 0 = wie Windows, 1–4 = farbig mit Effekt (einfarbig, Verlauf, Glanz, starker Glanz)
+            // Symbolstil: 0 = Windows (schlicht), 1 = farbig, 2 = farbig mit Glanz
             var iconStyle = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
-            iconStyle.SetItems(new[] { L.T("settings.iconStyle.windows"), L.T("settings.iconStyle.flat"), L.T("settings.iconStyle.gradient"),
-                                       L.T("settings.iconStyle.gloss"), L.T("settings.iconStyle.glossStrong") },
+            iconStyle.SetItems(new[] { L.T("settings.iconStyle.windows"), L.T("settings.iconStyle.flat"), L.T("settings.iconStyle.gloss") },
                 TrayIcons.Colored ? 1 + Math.Max(0, Array.IndexOf(TrayIcons.Effects, TrayIcons.Effect)) : 0);
             p.Controls.Add(iconStyle);
             p.Controls.Add(Header(L.T("settings.iconColor"), Col2, y));
@@ -5384,7 +5383,8 @@ namespace AVTrayController
 
         // Farbiger Stil: Effekt (einfarbig, Verlauf, Glanz, starker Glanz) und Farbe ("accent" = Windows-Akzentfarbe oder #RRGGBB)
         public const string EffectFlat = "flat", EffectGradient = "gradient", EffectGloss = "gloss", EffectGlossStrong = "glossStrong";
-        public static readonly string[] Effects = { EffectFlat, EffectGradient, EffectGloss, EffectGlossStrong };
+        // Verlauf und starker Glanz entfernt (sahen kaum anders aus als Glanz) – alte Werte werden als Glanz gelesen
+        public static readonly string[] Effects = { EffectFlat, EffectGloss };
 
         public static string Effect
         {

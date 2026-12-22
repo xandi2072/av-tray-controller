@@ -20,7 +20,7 @@
 - **Linksklick je Symbol und Strg+Alt+M** mit beliebigen Befehlslisten belegen
 - **Tooltip am App-Symbol** mit aktuellen Geräten, Lautstärke und aktivem Set
 - **Statusmeldungen** am Bildschirm – Position, Größe, Anzeigedauer und Ausführlichkeit einstellbar
-- **Symbolstil** wie Windows oder farbig – Windows-Akzentfarbe oder eigene Farbe, mit Verlauf oder Glanz
+- **Symbolstil** schlicht wie Windows oder farbig (einfarbig oder mit Glanz) – Windows-Akzentfarbe, Vorgabe oder eigene Farbe
 - **Hell-/Dunkelmodus** wie Windows oder fest eingestellt
 - **Kamerasteuerung abschaltbar** – für Rechner ohne Admin-Rechte
 - **Deutsch und Englisch** – weitere Sprachen über einfache Sprachdateien
@@ -75,7 +75,7 @@ Rechtsklick → **Einstellungen…**
 |---|---|
 | Symbole in der Taskleiste | Kamera, Ton, Mikrofon einzeln ein/aus, Linksklick je Symbol belegen |
 | Anleitung zum Anordnen | Hinweisfenster „Symbole in die Taskleiste holen“ an/aus |
-| Symbolstil | wie Windows oder farbig (einfarbig, mit Verlauf, mit Glanz, mit starkem Glanz) |
+| Symbolstil | Windows (schlicht), farbig oder farbig mit Glanz |
 | Farbe | Windows-Akzentfarbe, Vorgaben (Türkis, Blau, Violett …) oder eigene Farbe – wird für helle/dunkle Taskleiste automatisch lesbar gehalten |
 | Live-Warnung | roter Punkt an/aus · Statusmeldung bei Nutzungsbeginn an/aus |
 | Tastenkürzel | Befehle für Strg+Alt+M |
