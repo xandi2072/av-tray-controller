@@ -1709,6 +1709,28 @@ namespace AVTrayController
         }
     }
 
+    // Menü-Überschrift (fett, nicht anklickbar), optional mit grauem Zusatz wie "nicht gefunden"
+    class HeaderMenuItem : ToolStripMenuItem
+    {
+        public string Note;
+
+        public HeaderMenuItem(string text, string note) : base(text)
+        {
+            Note = note;
+            Enabled = false;
+            Tag = ModernRenderer.HeaderTag;
+        }
+
+        // Breite inkl. Zusatz, damit das Menü breit genug wird
+        public override Size GetPreferredSize(Size constrainingSize)
+        {
+            var sz = base.GetPreferredSize(constrainingSize);
+            if (!string.IsNullOrEmpty(Note))
+                sz.Width += TextRenderer.MeasureText(Note, Font).Width + Dpi.S(6);
+            return sz;
+        }
+    }
+
     // Offene Auswahlliste (ohne Aufklappen): eine Zeile pro Eintrag, gewählter Eintrag hinterlegt mit Akzentstrich
     class DeviceList : ModernControl
     {
@@ -4626,6 +4648,7 @@ namespace AVTrayController
         public const string ChoiceTag = "choice";
         // Abschnittsüberschrift im Menü (z. B. "Wiedergabegerät" über der Geräteliste)
         public const string HeaderTag = "header";
+        // Überschriften-Eintrag kann einen grauen Zusatz tragen (HeaderMenuItem.Note, z. B. "nicht gefunden")
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
@@ -4673,6 +4696,14 @@ namespace AVTrayController
                 {
                     full.Offset(0, TextNudge(f));
                     TextRenderer.DrawText(e.Graphics, e.Text, f, full, Fore, flags);
+                    var hi = e.Item as HeaderMenuItem;
+                    if (hi != null && !string.IsNullOrEmpty(hi.Note))
+                    {
+                        // grauer Zusatz direkt dahinter; normale Schrift ist etwas niedriger – gleiche Grundlinie über Nudge
+                        int w = TextRenderer.MeasureText(e.Graphics, e.Text, f, full.Size, flags | TextFormatFlags.NoPadding).Width;
+                        var r2 = new Rectangle(full.X + w + Dpi.S(6), full.Y - TextNudge(f) + TextNudge(e.TextFont), Math.Max(0, full.Width - w - Dpi.S(6)), full.Height);
+                        TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled, flags | TextFormatFlags.NoPadding);
+                    }
                 }
                 return;
             }
@@ -5013,6 +5044,8 @@ namespace AVTrayController
         readonly Tile tileMic, tileSound, tileCam;
         readonly ModernButton btnAll, btnPrivacy, btnSettings, btnQuit;
         readonly Label lblPlayback, lblMic, lblCam, lblSets, pctPlayback, pctMic;
+        // Einzeiler "nicht gefunden" neben der Überschrift, wenn eine Gerätegruppe leer ist
+        readonly Label noneCam, nonePlayback, noneMic;
         // Wiedergabe und Mikrofon: offene Liste (ein Klick) oder Auswahlfeld – je nach Einstellung "Geräteauswahl"
         readonly DeviceList lstPlayback, lstMic, lstCam;
         readonly ModernDropDown ddPlayback, ddMic, ddCam;
@@ -5043,6 +5076,7 @@ namespace AVTrayController
             btnPrivacy = new ModernButton();
             lblPlayback = HeaderLabel(); lblMic = HeaderLabel(); lblCam = HeaderLabel(); lblSets = HeaderLabel();
             pctPlayback = DimLabel(); pctMic = DimLabel();
+            noneCam = DimLabel(); nonePlayback = DimLabel(); noneMic = DimLabel();
             pctPlayback.TextAlign = pctMic.TextAlign = ContentAlignment.MiddleRight;
             pctPlayback.AutoSize = pctMic.AutoSize = false;
             lstPlayback = new DeviceList(); lstMic = new DeviceList(); lstCam = new DeviceList();
@@ -5052,7 +5086,7 @@ namespace AVTrayController
             btnSettings = new ModernButton();
             btnQuit = new ModernButton();
             Controls.AddRange(new Control[] { tileCam, tileSound, tileMic, btnAll, btnPrivacy, lblCam, lstCam, ddCam, lblPlayback, lstPlayback, ddPlayback, slPlayback, pctPlayback,
-                lblMic, lstMic, ddMic, slMic, pctMic, lblSets, chips, btnSettings, btnQuit });
+                lblMic, lstMic, ddMic, slMic, pctMic, noneCam, nonePlayback, noneMic, lblSets, chips, btnSettings, btnQuit });
 
             tileMic.Click += (s, e) => Do(Commands.MicToggle);
             tileSound.Click += (s, e) => Do(Commands.SoundToggle);
@@ -5199,6 +5233,7 @@ namespace AVTrayController
                 lblMic.Text = L.T("qp.mic");
                 lblCam.Text = L.T("qp.camera");
                 lblSets.Text = L.T("qp.sets");
+                noneCam.Text = nonePlayback.Text = noneMic.Text = L.T("qp.notFound");
                 btnSettings.Text = L.T("qp.settings");
                 btnQuit.Text = L.T("qp.quit");
                 int before = playback.Count + mics.Count + cams.Count;
@@ -5283,18 +5318,30 @@ namespace AVTrayController
             separators.Clear();
             y += Dpi.S(14); separators.Add(y); y += Dpi.S(12);
 
-            lstPlayback.Visible = lstMic.Visible = lists;
-            ddPlayback.Visible = ddMic.Visible = !lists;
+            // leere Gruppe: nur Überschrift + "nicht gefunden", keine Liste, kein Regler
+            bool noCam = cams.Count == 0, noPlayback = playback.Count == 0, noMic = mics.Count == 0;
+            lstPlayback.Visible = lists && !noPlayback; ddPlayback.Visible = !lists && !noPlayback;
+            lstMic.Visible = lists && !noMic; ddMic.Visible = !lists && !noMic;
+            slPlayback.Visible = pctPlayback.Visible = !noPlayback;
+            slMic.Visible = pctMic.Visible = !noMic;
+            if (noCam) lstCam.Visible = ddCam.Visible = false;
+            noneCam.Visible = cam && noCam; nonePlayback.Visible = noPlayback; noneMic.Visible = noMic;
             if (cam)
             {
-                lblCam.Location = new Point(pad, y);
-                y += lblCam.PreferredHeight + Dpi.S(4);
-                int ch = lists ? lstCam.PreferredRowsHeight : Dpi.S(32);
-                (lists ? (Control)lstCam : ddCam).SetBounds(pad, y, cw, ch);
-                y += ch + Dpi.S(6);
+                if (noCam) y = NoneLine(lblCam, noneCam, pad, y);
+                else
+                {
+                    lblCam.Location = new Point(pad, y);
+                    y += lblCam.PreferredHeight + Dpi.S(4);
+                    int ch = lists ? lstCam.PreferredRowsHeight : Dpi.S(32);
+                    (lists ? (Control)lstCam : ddCam).SetBounds(pad, y, cw, ch);
+                    y += ch + Dpi.S(6);
+                }
             }
-            y = Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
-            y = Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, y + Dpi.S(6));
+            y = noPlayback ? NoneLine(lblPlayback, nonePlayback, pad, y)
+                           : Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
+            y = noMic ? NoneLine(lblMic, noneMic, pad, y + Dpi.S(6))
+                      : Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, y + Dpi.S(6));
 
             y += Dpi.S(14); separators.Add(y); y += Dpi.S(12);
             lblSets.Location = new Point(pad, y);
@@ -5310,6 +5357,15 @@ namespace AVTrayController
             y += bh + pad;
             ClientSize = new Size(W, y);
             Invalidate();
+        }
+
+        // Überschrift mit grauem "nicht gefunden" daneben (gemeinsame Grundlinie: beide Unterkanten bündig)
+        int NoneLine(Label lbl, Label none, int pad, int y)
+        {
+            lbl.Location = new Point(pad, y);
+            int h = lbl.PreferredHeight;
+            none.Location = new Point(pad + lbl.PreferredWidth + Dpi.S(4), y + h - none.PreferredHeight);
+            return y + h + Dpi.S(8);
         }
 
         int Section(Label lbl, Control dd, ModernSlider sl, Label pct, int pad, int cw, int y)
@@ -7441,21 +7497,17 @@ namespace AVTrayController
             // Kameras als Liste (wie Wiedergabe und Mikrofon)
             if (Settings.CameraControl)
             {
-                deviceItems.Add(new ToolStripMenuItem(Esc(L.T("menu.camera"))) { Enabled = false, Tag = ModernRenderer.HeaderTag });
-                deviceItems.AddRange(CameraChoiceItems());
+                bool none = Cameras.Cached().Count == 0;
+                deviceItems.Add(new HeaderMenuItem(Esc(L.T("menu.camera")), none ? L.T("qp.notFound") : null));
+                if (!none) deviceItems.AddRange(CameraChoiceItems());
             }
             foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
             {
                 // Trennstrich über "Wiedergabegerät" (nur wenn Kameras davor stehen) und über "Mikrofon"
                 if (deviceItems.Count > 0) deviceItems.Add(new ToolStripSeparator());
-                var header = new ToolStripMenuItem(Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic")))
-                {
-                    Enabled = false, Tag = ModernRenderer.HeaderTag
-                };
-                deviceItems.Add(header);
                 var devices = Audio.List(flow);
-                if (devices.Count == 0)
-                    deviceItems.Add(new ToolStripMenuItem(Esc(L.T("common.noDevice"))) { Enabled = false });
+                deviceItems.Add(new HeaderMenuItem(Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic")),
+                    devices.Count == 0 ? L.T("qp.notFound") : null));
                 string type = flow == EDataFlow.eRender ? Commands.PlaybackUse : Commands.MicUse;
                 foreach (var d in devices)
                 {

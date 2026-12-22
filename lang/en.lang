@@ -210,6 +210,7 @@ qp.playback = Playback
 qp.mic = Microphone
 qp.camera = Camera
 qp.sets = Sets
+qp.notFound = not found
 qp.editSets = Edit…
 qp.newSet = + New set
 qp.settings = Settings…
