@@ -7604,7 +7604,7 @@ namespace AVTrayController
             if (!Settings.DeviceLists)
             {
                 // zum Aufklappen: je ein Untermenü für Kamera, Wiedergabegerät und Mikrofon; ohne Gerät statt Untermenü eine
-                // Zeile mit "nicht gefunden". Wie bei der Liste: leere Gruppen zusammen oben, dann Trennstrich, dann die übrigen.
+                // Zeile mit "nicht gefunden". Wie bei der Liste: leere Gruppen zusammen oben, dann die übrigen.
                 // (Das feste Kamera-Untermenü camMenu bleibt dafür ausgeblendet – die Kamera muss mitsortiert werden.)
                 camMenu.Visible = false;
                 var empties = new List<ToolStripItem>();
@@ -7624,8 +7624,7 @@ namespace AVTrayController
                     sub.Text = title;
                     subs.Add(sub);
                 }
-                deviceItems.AddRange(empties);
-                if (empties.Count > 0 && subs.Count > 0) deviceItems.Add(new ToolStripSeparator());
+                deviceItems.AddRange(empties);   // einzeilig – kein Trennstrich zu den Untermenüs nötig
                 deviceItems.AddRange(subs);
                 deviceItems.Add(new ToolStripSeparator());
                 swap();
