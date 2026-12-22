@@ -173,7 +173,6 @@ sets.delete.prompt = Delete set “{0}”?
 # ---------- Tray menu ----------
 menu.all = Everything (cameras, sound, mics)
 menu.allNoCam = Everything (sound, mics)
-menu.privacy = Cameras + microphones
 menu.mics = Microphones
 menu.sound = Sound
 menu.cams = Cameras
@@ -204,8 +203,6 @@ qp.state.muted = Muted
 qp.state.off = Off
 qp.allOff = All off
 qp.allOn = All on
-qp.privacyOff = Cameras + mics off
-qp.privacyOn = Cameras + mics on
 qp.playback = Playback
 qp.mic = Microphone
 qp.camera = Camera

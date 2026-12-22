@@ -2698,10 +2698,6 @@ namespace AVTrayController
             mic.Add(L.T("add.setVolume"), null, (s, e) => AskVolume(global::AVTrayController.Commands.MicVolume));
             DeviceItems(mic, EDataFlow.eCapture, global::AVTrayController.Commands.MicUse);
 
-            if (Settings.CameraControl)
-                menu.Items.Add(L.T("add.privacy"), null,
-                    (s, e) => Add(new Command(global::AVTrayController.Commands.PrivacyToggle)));
-
             var profiles = Profiles.Load().FindAll(p => p.Name != ExcludeSet);
             if (AllowSetNext || profiles.Count > 0)
             {
@@ -2716,6 +2712,10 @@ namespace AVTrayController
                 }
             }
 
+            // ohne Untermenü am Ende: "Kameras + Mikrofone umschalten" (vorletzter), "Panel öffnen"
+            if (Settings.CameraControl)
+                menu.Items.Add(L.T("add.privacy"), null,
+                    (s, e) => Add(new Command(global::AVTrayController.Commands.PrivacyToggle)));
             menu.Items.Add(L.T("add.panel"), null, (s, e) => Add(new Command(global::AVTrayController.Commands.PanelOpen)));
 
             menu.Closed += (s, e) => BeginInvoke((Action)(() => menu.Dispose()));
@@ -5094,7 +5094,7 @@ namespace AVTrayController
         readonly Action openSettings, quit;
 
         readonly Tile tileMic, tileSound, tileCam;
-        readonly ModernButton btnAll, btnPrivacy, btnSettings, btnQuit;
+        readonly ModernButton btnAll, btnSettings, btnQuit;
         readonly Label lblPlayback, lblMic, lblCam, lblSets, pctPlayback, pctMic;
         // Einzeiler "nicht gefunden" neben der Überschrift, wenn eine Gerätegruppe leer ist
         readonly Label noneCam, nonePlayback, noneMic;
@@ -5125,7 +5125,6 @@ namespace AVTrayController
             tileSound = new Tile { Icon = Glyph.Speaker };
             tileCam = new Tile { Icon = Glyph.Camera };
             btnAll = new ModernButton();
-            btnPrivacy = new ModernButton();
             lblPlayback = HeaderLabel(); lblMic = HeaderLabel(); lblCam = HeaderLabel(); lblSets = HeaderLabel();
             pctPlayback = DimLabel(); pctMic = DimLabel();
             noneCam = DimLabel(); nonePlayback = DimLabel(); noneMic = DimLabel();
@@ -5137,14 +5136,13 @@ namespace AVTrayController
             chips = new ChipBar();
             btnSettings = new ModernButton();
             btnQuit = new ModernButton();
-            Controls.AddRange(new Control[] { tileCam, tileSound, tileMic, btnAll, btnPrivacy, lblCam, lstCam, ddCam, lblPlayback, lstPlayback, ddPlayback, slPlayback, pctPlayback,
+            Controls.AddRange(new Control[] { tileCam, tileSound, tileMic, btnAll, lblCam, lstCam, ddCam, lblPlayback, lstPlayback, ddPlayback, slPlayback, pctPlayback,
                 lblMic, lstMic, ddMic, slMic, pctMic, noneCam, nonePlayback, noneMic, lblSets, chips, btnSettings, btnQuit });
 
             tileMic.Click += (s, e) => Do(Commands.MicToggle);
             tileSound.Click += (s, e) => Do(Commands.SoundToggle);
             tileCam.Click += (s, e) => Do(Commands.CamToggle);
             btnAll.Click += (s, e) => Do(Commands.AllToggle);
-            btnPrivacy.Click += (s, e) => Do(Commands.PrivacyToggle);
             lstPlayback.SelectedIndexChanged += (s, e) => UseDevice(playback, lstPlayback.SelectedIndex, Commands.PlaybackUse);
             lstMic.SelectedIndexChanged += (s, e) => UseDevice(mics, lstMic.SelectedIndex, Commands.MicUse);
             ddPlayback.SelectedIndexChanged += (s, e) => UseDevice(playback, ddPlayback.SelectedIndex, Commands.PlaybackUse);
@@ -5276,8 +5274,7 @@ namespace AVTrayController
             tileMic.Invalidate(); tileSound.Invalidate(); tileCam.Invalidate();
 
             btnAll.Text = L.T(micsOn || soundOn || camsOn ? "qp.allOff" : "qp.allOn");
-            btnPrivacy.Text = L.T(micsOn || camsOn ? "qp.privacyOff" : "qp.privacyOn");
-            btnAll.Invalidate(); btnPrivacy.Invalidate();
+            btnAll.Invalidate();
 
             if (full)
             {
@@ -5340,7 +5337,7 @@ namespace AVTrayController
             // Kamerasteuerung aus: keine Kamera-Kachel/-Auswahl, kein "Kameras + Mikros"; zwei breitere Kacheln
             bool cam = Settings.CameraControl;
             bool lists = Settings.DeviceListsPanel;
-            tileCam.Visible = lblCam.Visible = btnPrivacy.Visible = cam;
+            tileCam.Visible = lblCam.Visible = cam;
             lstCam.Visible = cam && lists;
             ddCam.Visible = cam && !lists;
             int th = Dpi.S(78);
@@ -5358,13 +5355,9 @@ namespace AVTrayController
                 tileMic.SetBounds(pad + tw + gap, y, cw - tw - gap, th);
             }
             y += th + gap;
-            int bw = (cw - gap) / 2, bh = Dpi.S(32);
-            if (cam)
-            {
-                btnAll.SetBounds(pad, y, bw, bh);
-                btnPrivacy.SetBounds(pad + bw + gap, y, cw - bw - gap, bh);
-            }
-            else btnAll.SetBounds(pad, y, cw, bh);
+            // "Kameras + Mikros aus" gibt es hier nicht mehr (als Befehl für Sets/Klicks/Tastenkürzel weiterhin)
+            int bh = Dpi.S(32);
+            btnAll.SetBounds(pad, y, cw, bh);
             y += bh;
 
             separators.Clear();
@@ -6713,7 +6706,7 @@ namespace AVTrayController
         readonly System.Windows.Forms.Timer timer;
         readonly HotkeyWindow hotkey;
         readonly Overlay overlay = new Overlay();
-        readonly ToolStripMenuItem allItem, micItem, soundItem, camItem, privacyItem, setsMenu, camMenu, settingsItem, quitItem;
+        readonly ToolStripMenuItem allItem, micItem, soundItem, camItem, setsMenu, camMenu, settingsItem, quitItem;
         readonly ToolStripSeparator deviceSeparator = new ToolStripSeparator();
         readonly List<ToolStripItem> deviceItems = new List<ToolStripItem>();   // Geräte direkt im Menü, bei jedem Öffnen neu
         ContextMenuStrip trayMenu;
@@ -6729,7 +6722,6 @@ namespace AVTrayController
             var menu = new ContextMenuStrip();
             allItem = MakeSwitch(Commands.AllToggle);
             allItem.Font = new Font(Theme.MenuFont, FontStyle.Bold);
-            privacyItem = MakeSwitch(Commands.PrivacyToggle);
             micItem = MakeSwitch(Commands.MicToggle);
             soundItem = MakeSwitch(Commands.SoundToggle);
             camItem = MakeSwitch(Commands.CamToggle);
@@ -6740,7 +6732,7 @@ namespace AVTrayController
             // Autostart, Admin-Start, Sets bearbeiten und "Über" stehen in den Einstellungen bzw. im Sets-Untermenü
             menu.Items.AddRange(new ToolStripItem[]
             {
-                allItem, privacyItem, new ToolStripSeparator(),
+                allItem, new ToolStripSeparator(),
                 camItem, soundItem, micItem, deviceSeparator,
                 // Geräte in der Reihenfolge Kamera, Wiedergabe, Mikrofon: nach "Kamera" werden beim Öffnen
                 // Wiedergabegeräte und Mikrofone eingefügt (als Liste oder Untermenü, siehe Einstellung)
@@ -7097,13 +7089,11 @@ namespace AVTrayController
             bool soundOn = m < t;
             bool cam = Settings.CameraControl;
             bool camsOn = cam && Camera.IsOn && Cameras.Cached().Count > 0;
-            // Kamerasteuerung aus: Kamera-Einträge und "Kameras + Mikrofone" (wäre dasselbe wie "Mikrofone") ausblenden
-            camItem.Visible = privacyItem.Visible = cam;
+            // Kamerasteuerung aus: Kamera-Einträge ausblenden
+            camItem.Visible = cam;
             camMenu.Visible = cam && !Settings.DeviceListsMenu;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
             allItem.Text = Esc(L.T(cam ? "menu.all" : "menu.allNoCam"));
             allItem.Checked = micsOn || soundOn || camsOn;
-            privacyItem.Text = Esc(L.T("menu.privacy"));
-            privacyItem.Checked = micsOn || camsOn;
             micItem.Text = Esc(L.T("menu.mics") + (LiveUse.Mic ? " – " + L.T("tip.live") : ""));
             micItem.Checked = micsOn;
             soundItem.Text = Esc(L.T("menu.sound"));

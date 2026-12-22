@@ -14,13 +14,13 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Hinweisfenster beim ersten Start, wie man die Symbole aus dem Überlauf in die Taskleiste holt
 
 ### Schnelleinstellungen und Menü
-- Schnelleinstellungen-Panel per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, „Alles aus“, „Kameras + Mikros aus“, Geräteauswahl, Lautstärke für Wiedergabe und Mikrofon, Sets mit einem Klick
+- Schnelleinstellungen-Panel per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, „Alles aus“, Geräteauswahl, Lautstärke für Wiedergabe und Mikrofon, Sets mit einem Klick
 - Alternativ kompaktes Menü mit Schaltern, Geräten und Sets; Untermenüs mit sauberem Abstand und auf Höhe des öffnenden Eintrags, Pfeile bündig mit den Schaltern
 - Geräteauswahl als Liste (ein Klick) oder zum Aufklappen – getrennt einstellbar für Panel und Menü, für Kameras, Wiedergabe und Mikrofon; bei mehreren Kameras zusätzlich „Alle Kameras“ (oben), markiert ist überall dasselbe (eine aktive Kamera oder „Alle Kameras“); Gruppen ohne Gerät zeigen nur eine Zeile „Kamera/Mikrofon … nicht gefunden“
 - Ton beim Einstellen der Lautstärke im Panel: Windows-Ton oder ein eigener kurzer „Plopp“ (abschaltbar)
 
 ### Befehle, Sets und Tastenkürzel
-- Befehle für Kameras, Ton, Mikrofone, „Alles“ und „Kameras + Mikrofone“: aus, an, umschalten, nächstes Gerät, bestimmtes Gerät, Lautstärke setzen
+- Befehle für Kameras, Ton, Mikrofone und „Alles“: aus, an, umschalten, nächstes Gerät, bestimmtes Gerät, Lautstärke setzen; dazu „Kameras + Mikrofone umschalten“ (sind Kamera oder Mikro an, gehen beide aus, sonst beide an) für Sets, Klicks und Tastenkürzel
 - Sets als frei zusammenstellbare Befehlslisten, auch verschachtelt; „Zustand übernehmen“ (ersetzt die Befehle durch den aktuellen Zustand); Reihenfolge per Drag & Drop im Panel oder in den Einstellungen frei festlegbar
 - Sets bearbeiten im Einstellungs-Reiter „Sets“: Liste aller Sets (ziehen oder Alt+↑/↓ zum Sortieren), Befehle des gewählten Sets mit Speichern/Verwerfen
 - Befehle in Sets, Klick- und Tastenkürzel-Belegungen ebenfalls per Drag & Drop (oder Alt+↑/↓) sortieren

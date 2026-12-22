@@ -13,7 +13,7 @@
 - **Tray-Symbole** für Kamera, Ton und Mikrofon (einzeln einblendbar) plus App-Symbol – ein Klick schaltet um, frei belegbar
 - **Roter Live-Punkt**, solange eine App Kamera oder Mikrofon benutzt – auf Wunsch zusätzlich als Statusmeldung
 - **Schnelleinstellungen-Panel** per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, Geräteauswahl, Lautstärke, Sets mit einem Klick – alternativ ein kompaktes Menü
-- **Alles aus / alles an** und **Kameras + Mikrofone** mit einem Klick
+- **Alles aus / alles an** mit einem Klick
 - **Geräte wählen**: Kamera, Wiedergabegerät und Mikrofon – als Liste (ein Klick) oder zum Aufklappen
 - **Lautstärke** für Wiedergabe und Mikrofon, auf Wunsch mit Ton beim Einstellen
 - **Sets**: eigene Befehlslisten, z. B. „Headset + Webcam, Mikros an, Lautsprecher stumm“
