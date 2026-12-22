@@ -2778,7 +2778,19 @@ namespace AVTrayController
             overlaySize.SelectedIndexChanged += (s, e) => { Settings.OverlaySize = Settings.OverlaySizes[overlaySize.SelectedIndex]; previewOverlay(); };
             duration.SelectedIndexChanged += (s, e) => { Settings.OverlayDuration = (duration.SelectedIndex + 1) * 500; previewOverlay(); };
             details.CheckedChanged += (s, e) => { Settings.OverlayDetails = details.Checked; previewOverlay(); };
-            auto.CheckedChanged += (s, e) => { Autostart.Enabled = auto.Checked; };
+            bool syncing = false;
+            // Solange der Admin-Start aktiv ist, startet das Programm ohnehin mit Windows: Schalter an und ausgegraut
+            Action syncAuto = () =>
+            {
+                syncing = true;
+                bool viaAdmin = adminEnabled();
+                auto.Checked = viaAdmin || Autostart.Enabled;
+                auto.Enabled = !viaAdmin;
+                auto.Invalidate();
+                syncing = false;
+            };
+            syncAuto();
+            auto.CheckedChanged += (s, e) => { if (!syncing) Autostart.Enabled = auto.Checked; };
             // Admin-Start nur bei Kamerasteuerung sinnvoll – bleibt aber bedienbar, solange er noch eingerichtet ist
             admin.Enabled = camControl.Checked || admin.Checked;
             ApplyCameraRow(camControl.Checked);
@@ -2789,16 +2801,15 @@ namespace AVTrayController
                 ApplyCameraRow(camControl.Checked);
                 if (onIconsChanged != null) onIconsChanged();
             };
-            bool syncing = false;
             admin.CheckedChanged += (s, e) =>
             {
                 if (syncing) return;
                 toggleAdmin();
                 syncing = true;
                 admin.Checked = adminEnabled();   // falls abgelehnt: Schalter zurücksetzen
-                auto.Checked = Autostart.Enabled;
                 admin.Enabled = camControl.Checked || admin.Checked;
                 syncing = false;
+                syncAuto();
             };
         }
 
@@ -3400,7 +3411,8 @@ namespace AVTrayController
                 "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>" +
                 "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>" +
                 "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>\r\n" +
-                "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(Application.ExecutablePath) + "</Command></Exec></Actions>\r\n" +
+                "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(Application.ExecutablePath) + "</Command>" +
+                "<Arguments>" + Program.AutostartArg + "</Arguments></Exec></Actions>\r\n" +
                 "</Task>\r\n";
             string file = Path.Combine(Path.GetTempPath(), "AVTrayController-task.xml");
             File.WriteAllText(file, xml, Encoding.Unicode);
@@ -4975,6 +4987,22 @@ namespace AVTrayController
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunValue = "AVTrayController";
 
+        // Älterer Eintrag (ohne --autostart, z. B. vom Installer bis 1.0.0) für diese EXE: Kennzeichen ergänzen
+        public static void AddMissingArg()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
+                {
+                    var v = k == null ? null : k.GetValue(RunValue) as string;
+                    if (v == null || v.IndexOf(Program.AutostartArg, StringComparison.OrdinalIgnoreCase) >= 0) return;
+                    if (v.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) < 0) return;
+                }
+                Enabled = true;   // schreibt den Eintrag mit Kennzeichen neu
+            }
+            catch (Exception) { }
+        }
+
         public static bool Enabled
         {
             get
@@ -4987,7 +5015,8 @@ namespace AVTrayController
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
                     if (k == null) return;
-                    if (value) k.SetValue(RunValue, "\"" + Application.ExecutablePath + "\"");
+                    // --autostart: läuft das Programm schon, beendet sich dieser Start still (keine Meldung beim Anmelden)
+                    if (value) k.SetValue(RunValue, "\"" + Application.ExecutablePath + "\" " + Program.AutostartArg);
                     else k.DeleteValue(RunValue, false);
                 }
             }
@@ -6242,6 +6271,10 @@ namespace AVTrayController
                 FirstIcon().ShowBalloonTip(3000, AppName, L.T("tray.hotkeyTaken"), ToolTipIcon.Warning);
 
             adminTask = AdminAutostart.Exists();
+            // Admin-Start übernimmt den Autostart; ein zusätzlicher normaler Eintrag (z. B. vom Installer gesetzt)
+            // würde das Programm beim Anmelden doppelt starten
+            if (adminTask && Autostart.Enabled) Autostart.Enabled = false;
+            else Autostart.AddMissingArg();
 
             timer = new System.Windows.Forms.Timer { Interval = 1000 };
             timer.Tick += (s, e) => Refresh();
@@ -7145,6 +7178,9 @@ namespace AVTrayController
 
     static class Program
     {
+        // Kennzeichen für Starts aus Autostart bzw. Aufgabenplanung
+        public const string AutostartArg = "--autostart";
+
         static void ShowError(Exception ex)
         {
             MessageBox.Show(L.T("app.error", ex == null ? "?" : ex.ToString()),
@@ -7165,8 +7201,10 @@ namespace AVTrayController
             {
                 if (!isNew)
                 {
-                    MessageBox.Show(L.T("app.running"),
-                                    "AV Tray Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    // beim Anmelden (Autostart, Aufgabenplanung) still beenden – Hinweis nur beim Start von Hand
+                    if (Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) < 0)
+                        MessageBox.Show(L.T("app.running"),
+                                        "AV Tray Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 Application.EnableVisualStyles();

@@ -40,5 +40,5 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 ### Allgemein
 - Moderne Fenster im Windows-11-Stil, hell/dunkel wie Windows oder fest eingestellt, scharf bei hoher Skalierung
 - Deutsch und Englisch über Sprachdateien (`lang/*.lang`), weitere Sprachen ohne Neubau möglich
-- Autostart, Installer (pro Benutzer, ohne Admin-Rechte), Fenster „Über AV Tray Controller“ mit Lizenz
+- Autostart, Installer (pro Benutzer, ohne Admin-Rechte), Fenster „Über AV Tray Controller“ mit Lizenz; kein doppelter Start beim Anmelden (Admin-Start ersetzt den normalen Autostart, Autostart-Starts beenden sich still, falls das Programm schon läuft)
 - Automatische Übernahme der Einstellungen aus MicMute/AVC
