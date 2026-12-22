@@ -3964,6 +3964,28 @@ namespace AVTrayController
             return u.Contains(" IR ") || u.Contains("INFRARED") || u.Contains("INFRAROT") || u.Contains("HELLO");
         }
 
+        // Auswahlliste der Kameras: jede Kamera, bei mehreren dahinter "Alle Kameras".
+        // Markiert: "Alle Kameras", wenn alle aktiv sind, sonst die (erste) aktive Kamera; -1 = keine aktiv (Kameras aus)
+        public static List<string> ChoiceNames(List<CameraInfo> cams)
+        {
+            var names = cams.ConvertAll(c => c.Name);
+            if (cams.Count > 1) names.Add(L.T("menu.camerasAll"));
+            return names;
+        }
+
+        public static int ChoiceIndex(List<CameraInfo> cams)
+        {
+            if (cams.Count > 1 && cams.TrueForAll(c => c.Enabled)) return cams.Count;
+            return cams.FindIndex(c => c.Enabled);
+        }
+
+        // Befehl zum Eintrag i der Auswahlliste
+        public static Command ChoiceCommand(List<CameraInfo> cams, int i)
+        {
+            if (i == cams.Count) return new Command(Commands.CamEnableDevices);
+            return i >= 0 && i < cams.Count ? new Command(Commands.CamUse, cams[i].Id, cams[i].Name) : null;
+        }
+
         // Die eine Kamera, die gerade als einzige aktiv ist (sonst null)
         public static CameraInfo ActiveSingle(List<CameraInfo> cams)
         {
@@ -4964,7 +4986,7 @@ namespace AVTrayController
         readonly ModernButton btnAll, btnPrivacy, btnSettings, btnQuit;
         readonly Label lblPlayback, lblMic, lblCam, lblSets, pctPlayback, pctMic;
         // Wiedergabe und Mikrofon: offene Liste (ein Klick) oder Auswahlfeld – je nach Einstellung "Geräteauswahl"
-        readonly DeviceList lstPlayback, lstMic;
+        readonly DeviceList lstPlayback, lstMic, lstCam;
         readonly ModernDropDown ddPlayback, ddMic, ddCam;
         readonly ModernSlider slPlayback, slMic;
         readonly ChipBar chips;
@@ -4995,13 +5017,13 @@ namespace AVTrayController
             pctPlayback = DimLabel(); pctMic = DimLabel();
             pctPlayback.TextAlign = pctMic.TextAlign = ContentAlignment.MiddleRight;
             pctPlayback.AutoSize = pctMic.AutoSize = false;
-            lstPlayback = new DeviceList(); lstMic = new DeviceList();
+            lstPlayback = new DeviceList(); lstMic = new DeviceList(); lstCam = new DeviceList();
             ddPlayback = new ModernDropDown(); ddMic = new ModernDropDown(); ddCam = new ModernDropDown();
             slPlayback = new ModernSlider(); slMic = new ModernSlider();
             chips = new ChipBar();
             btnSettings = new ModernButton();
             btnQuit = new ModernButton();
-            Controls.AddRange(new Control[] { tileCam, tileSound, tileMic, btnAll, btnPrivacy, lblCam, ddCam, lblPlayback, lstPlayback, ddPlayback, slPlayback, pctPlayback,
+            Controls.AddRange(new Control[] { tileCam, tileSound, tileMic, btnAll, btnPrivacy, lblCam, lstCam, ddCam, lblPlayback, lstPlayback, ddPlayback, slPlayback, pctPlayback,
                 lblMic, lstMic, ddMic, slMic, pctMic, lblSets, chips, btnSettings, btnQuit });
 
             tileMic.Click += (s, e) => Do(Commands.MicToggle);
@@ -5013,11 +5035,13 @@ namespace AVTrayController
             lstMic.SelectedIndexChanged += (s, e) => UseDevice(mics, lstMic.SelectedIndex, Commands.MicUse);
             ddPlayback.SelectedIndexChanged += (s, e) => UseDevice(playback, ddPlayback.SelectedIndex, Commands.PlaybackUse);
             ddMic.SelectedIndexChanged += (s, e) => UseDevice(mics, ddMic.SelectedIndex, Commands.MicUse);
-            ddCam.SelectedIndexChanged += (s, e) =>
+            EventHandler camChosen = (s, e) =>
             {
-                int i = ddCam.SelectedIndex;
-                if (i >= 0 && i < cams.Count) RunAndRefresh(new List<Command> { new Command(Commands.CamUse, cams[i].Id, cams[i].Name) });
+                var cmd = Cameras.ChoiceCommand(cams, s == lstCam ? lstCam.SelectedIndex : ddCam.SelectedIndex);
+                if (cmd != null) RunAndRefresh(new List<Command> { cmd });
             };
+            ddCam.SelectedIndexChanged += camChosen;
+            lstCam.SelectedIndexChanged += camChosen;
             slPlayback.ValueChanged += (s, e) => SetVolume(EDataFlow.eRender, slPlayback, pctPlayback);
             slPlayback.ValueCommitted += (s, e) => VolumeFeedback.Play();   // erst nach dem Einstellen – in der neuen Lautstärke
             slMic.ValueChanged += (s, e) => SetVolume(EDataFlow.eCapture, slMic, pctMic);
@@ -5149,12 +5173,12 @@ namespace AVTrayController
                 lblSets.Text = L.T("qp.sets");
                 btnSettings.Text = L.T("qp.settings");
                 btnQuit.Text = L.T("qp.quit");
-                int before = playback.Count + mics.Count;
+                int before = playback.Count + mics.Count + cams.Count;
                 if (!ddPlayback.DroppedDown) playback = FillDevices(lstPlayback, ddPlayback, EDataFlow.eRender, slPlayback);
                 if (!ddMic.DroppedDown) mics = FillDevices(lstMic, ddMic, EDataFlow.eCapture, slMic);
                 // Gerät angesteckt/abgezogen: Listen werden höher/niedriger
-                if (Visible && playback.Count + mics.Count != before) { LayoutPanel(); PositionWindow(); }
                 if (!ddCam.DroppedDown) FillCameras();
+                if (Visible && playback.Count + mics.Count + cams.Count != before) { LayoutPanel(); PositionWindow(); }
                 var names = Profiles.Load().ConvertAll(p => p.Name);
                 chips.SetItems(names, Profiles.LastApplied, L.T(names.Count == 0 ? "qp.newSet" : "qp.editSets"));
             }
@@ -5177,12 +5201,12 @@ namespace AVTrayController
         void FillCameras()
         {
             cams = Cameras.List();
-            var names = cams.ConvertAll(c => c.Name);
-            var active = Cameras.ActiveSingle(cams);
-            int idx = active != null ? cams.FindIndex(c => c.Id == active.Id) : cams.FindIndex(c => c.Enabled);
+            var names = Cameras.ChoiceNames(cams);
+            int idx = Cameras.ChoiceIndex(cams);
             if (cams.Count == 0) { names.Add(L.T("menu.noCamera")); idx = 0; }
+            lstCam.SetItems(names, idx);                 // Liste: nichts markiert, wenn die Kameras aus sind
             ddCam.SetItems(names, Math.Max(0, idx));
-            ddCam.Enabled = cams.Count > 1;   // Auswahl nur sinnvoll bei mehreren Kameras
+            lstCam.Enabled = ddCam.Enabled = cams.Count > 1;   // Auswahl nur sinnvoll bei mehreren Kameras
         }
 
         void LoadVolume(EDataFlow flow, ModernSlider sl, Label pct)
@@ -5200,7 +5224,10 @@ namespace AVTrayController
             int y = pad;
             // Kamerasteuerung aus: keine Kamera-Kachel/-Auswahl, kein "Kameras + Mikros"; zwei breitere Kacheln
             bool cam = Settings.CameraControl;
-            tileCam.Visible = lblCam.Visible = ddCam.Visible = btnPrivacy.Visible = cam;
+            bool lists = Settings.DeviceLists;
+            tileCam.Visible = lblCam.Visible = btnPrivacy.Visible = cam;
+            lstCam.Visible = cam && lists;
+            ddCam.Visible = cam && !lists;
             int th = Dpi.S(78);
             if (cam)
             {
@@ -5228,15 +5255,15 @@ namespace AVTrayController
             separators.Clear();
             y += Dpi.S(14); separators.Add(y); y += Dpi.S(12);
 
-            bool lists = Settings.DeviceLists;
             lstPlayback.Visible = lstMic.Visible = lists;
             ddPlayback.Visible = ddMic.Visible = !lists;
             if (cam)
             {
                 lblCam.Location = new Point(pad, y);
                 y += lblCam.PreferredHeight + Dpi.S(4);
-                ddCam.SetBounds(pad, y, cw, Dpi.S(32));
-                y += Dpi.S(32) + Dpi.S(6);
+                int ch = lists ? lstCam.PreferredRowsHeight : Dpi.S(32);
+                (lists ? (Control)lstCam : ddCam).SetBounds(pad, y, cw, ch);
+                y += ch + Dpi.S(6);
             }
             y = Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
             y = Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, y + Dpi.S(6));
@@ -6936,7 +6963,8 @@ namespace AVTrayController
             bool cam = Settings.CameraControl;
             bool camsOn = cam && Camera.IsOn && Cameras.Cached().Count > 0;
             // Kamerasteuerung aus: Kamera-Einträge und "Kameras + Mikrofone" (wäre dasselbe wie "Mikrofone") ausblenden
-            camItem.Visible = camMenu.Visible = privacyItem.Visible = cam;
+            camItem.Visible = privacyItem.Visible = cam;
+            camMenu.Visible = cam && !Settings.DeviceLists;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
             allItem.Text = Esc(L.T(cam ? "menu.all" : "menu.allNoCam"));
             allItem.Checked = micsOn || soundOn || camsOn;
             privacyItem.Text = Esc(L.T("menu.privacy"));
@@ -7375,6 +7403,12 @@ namespace AVTrayController
                 menu.ResumeLayout();
                 return;
             }
+            // Kameras als Liste (wie Wiedergabe und Mikrofon)
+            if (Settings.CameraControl)
+            {
+                deviceItems.Add(new ToolStripMenuItem(Esc(L.T("menu.camera"))) { Enabled = false, Tag = ModernRenderer.HeaderTag });
+                deviceItems.AddRange(CameraChoiceItems());
+            }
             foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
             {
                 var header = new ToolStripMenuItem(Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic")))
@@ -7419,31 +7453,34 @@ namespace AVTrayController
 
         void FillCameraMenu(ToolStripMenuItem menu)
         {
-            var cams = Cameras.List();
+            foreach (var item in CameraChoiceItems()) menu.DropDownItems.Add(item);
+        }
+
+        // Kamera-Auswahl fürs Menü: jede Kamera ("nur diese"), bei mehreren "Alle Kameras"; markiert wie im Panel
+        List<ToolStripItem> CameraChoiceItems()
+        {
+            var items = new List<ToolStripItem>();
+            var cams = Cameras.Cached();   // höchstens 5 s alt – Menü öffnet ohne Verzögerung
             if (cams.Count == 0)
             {
-                menu.DropDownItems.Add(new ToolStripMenuItem(Esc(L.T("menu.noCamera"))) { Enabled = false });
-                return;
+                items.Add(new ToolStripMenuItem(Esc(L.T("menu.noCamera"))) { Enabled = false });
+                return items;
             }
-            var active = Cameras.ActiveSingle(cams);
-            foreach (var c in cams)
+            var names = Cameras.ChoiceNames(cams);
+            int chosen = Cameras.ChoiceIndex(cams);
+            for (int i = 0; i < names.Count; i++)
             {
-                var cam = c;
-                var item = new ToolStripMenuItem(Esc(c.Name))
+                var cmd = Cameras.ChoiceCommand(cams, i);
+                var item = new ToolStripMenuItem(Esc(names[i]))
                 {
-                    Checked = c.Enabled,
+                    Checked = i == chosen,
                     Tag = ModernRenderer.ChoiceTag,
-                    ToolTipText = cams.Count > 1 ? L.T("menu.cameraOnlyThis") : null
+                    ToolTipText = cams.Count > 1 && i < cams.Count ? L.T("menu.cameraOnlyThis") : null
                 };
-                if (cams.Count > 1)
-                    item.Click += (s, e) => RunTop(new List<Command> { new Command(Commands.CamUse, cam.Id, cam.Name) });
-                menu.DropDownItems.Add(item);
+                if (cams.Count > 1 && i != chosen) item.Click += (s, e) => RunTop(new List<Command> { cmd });
+                items.Add(item);
             }
-            if (cams.Exists(c => !c.Enabled))
-            {
-                menu.DropDownItems.Add(new ToolStripSeparator());
-                menu.DropDownItems.Add(Esc(L.T("menu.camerasEnableAll")), null, (s, e) => RunTop(One(Commands.CamEnableDevices)));
-            }
+            return items;
         }
 
         void FillSetMenu(ToolStripMenuItem menu)
