@@ -3636,6 +3636,7 @@ namespace AVTrayController
             var psi = IsElevated
                 ? new ProcessStartInfo("cmd.exe", args) { UseShellExecute = false, CreateNoWindow = true }
                 : new ProcessStartInfo("cmd.exe", args) { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+            psi.WorkingDirectory = Environment.SystemDirectory;   // Netzlaufwerke sind mit Admin-Rechten nicht sichtbar
             try
             {
                 using (var p = Process.Start(psi))
@@ -3645,6 +3646,41 @@ namespace AVTrayController
                 }
             }
             catch (System.ComponentModel.Win32Exception) { return false; }   // UAC abgelehnt
+        }
+
+        public const int Declined = -2;
+
+        // Einen Befehl mit Admin-Rechten ausführen und seine Ausgabe mitschreiben (für verständliche Fehlermeldungen).
+        // Rückgabe: Exit-Code, Declined = UAC-Abfrage abgelehnt, -1 = keine Rückmeldung
+        public static int RunLogged(string cmd, out string output)
+        {
+            output = "";
+            string log = Path.Combine(Path.GetTempPath(), "AVTrayController-admin.log");
+            try { File.Delete(log); } catch (Exception) { }
+            string args = "/c " + cmd + " > \"" + log + "\" 2>&1";
+            var psi = IsElevated
+                ? new ProcessStartInfo("cmd.exe", args) { UseShellExecute = false, CreateNoWindow = true }
+                : new ProcessStartInfo("cmd.exe", args) { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+            // Arbeitsordner lokal: mit Admin-Rechten sind verbundene Netzlaufwerke (z. B. Y:) nicht sichtbar
+            psi.WorkingDirectory = Environment.SystemDirectory;
+            int code = -1;
+            try
+            {
+                using (var p = Process.Start(psi))
+                    if (p != null && p.WaitForExit(30000)) code = p.ExitCode;
+            }
+            catch (System.ComponentModel.Win32Exception) { return Declined; }
+            try
+            {
+                // schtasks schreibt in der OEM-Codepage (Umlaute)
+                var enc = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+                foreach (var line in File.ReadAllLines(log, enc))
+                    if (line.Trim().Length > 0) { output = line.Trim(); break; }
+                File.Delete(log);
+            }
+            catch (Exception) { }
+            if (output.Length > 140) output = output.Substring(0, 137) + "…";
+            return code;
         }
 
         // Ohne Admin-Rechte ausführen und den Exit-Code zurückgeben
@@ -3674,7 +3710,8 @@ namespace AVTrayController
             return Elevation.RunQuiet("schtasks.exe", "/query /tn \"" + TaskName + "\"") == 0;
         }
 
-        public static bool Create()
+        // error: null = UAC abgelehnt, sonst Fehlertext (bei Erfolg ohne Bedeutung)
+        public static bool Create(out string error)
         {
             string user;
             using (var id = WindowsIdentity.GetCurrent()) user = id.Name;
@@ -3693,15 +3730,27 @@ namespace AVTrayController
                 "</Task>\r\n";
             string file = Path.Combine(Path.GetTempPath(), "AVTrayController-task.xml");
             File.WriteAllText(file, xml, Encoding.Unicode);
-            Elevation.Run(new List<string> { "schtasks /create /tn \"" + TaskName + "\" /xml \"" + file + "\" /f" });
+            string output;
+            int code = Elevation.RunLogged("schtasks /create /tn \"" + TaskName + "\" /xml \"" + file + "\" /f", out output);
             try { File.Delete(file); } catch (Exception) { }
-            return Exists();
+            error = Describe(code, output);
+            return code != Elevation.Declined && Exists();
         }
 
-        public static bool Delete()
+        public static bool Delete(out string error)
         {
-            Elevation.Run(new List<string> { "schtasks /delete /tn \"" + TaskName + "\" /f" });
-            return !Exists();
+            string output;
+            int code = Elevation.RunLogged("schtasks /delete /tn \"" + TaskName + "\" /f", out output);
+            error = Describe(code, output);
+            return code != Elevation.Declined && !Exists();
+        }
+
+        static string Describe(int code, string output)
+        {
+            if (code == Elevation.Declined) return null;
+            if (output.Length > 0 && code != 0) return output;
+            if (code == 0) return L.T("admin.notFound");   // angelegt, aber die Abfrage findet die Aufgabe nicht
+            return L.T("admin.errorCode", code);
         }
 
         // Aktuelle Instanz beenden und über die Aufgabe mit Admin-Rechten neu starten
@@ -6897,15 +6946,16 @@ namespace AVTrayController
         {
             if (adminTask)
             {
-                adminTask = !AdminAutostart.Delete();
-                ShowSummary(new List<Note> { adminTask
-                    ? new Note(L.T("admin.notRemoved"), Orange, true)
-                    : new Note(L.T("admin.removed"), Blue, false) });
+                string delError;
+                adminTask = !AdminAutostart.Delete(out delError);
+                ShowSummary(new List<Note> { !adminTask ? new Note(L.T("admin.removed"), Blue, false)
+                    : new Note(delError == null ? L.T("admin.notRemoved") : L.T("admin.removeFailed", delError), Orange, true) });
                 return;
             }
-            if (!AdminAutostart.Create())
+            string error;
+            if (!AdminAutostart.Create(out error))
             {
-                ShowSummary(new List<Note> { new Note(L.T("admin.notCreated"), Orange, true) });
+                ShowSummary(new List<Note> { new Note(error == null ? L.T("admin.notCreated") : L.T("admin.createFailed", error), Orange, true) });
                 return;
             }
             adminTask = true;
