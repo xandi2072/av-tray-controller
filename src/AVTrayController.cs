@@ -2973,7 +2973,8 @@ namespace AVTrayController
             p.Controls.Add(camControl);
             p.Controls.Add(admin);
             // Zeigt, ob diese Instanz gerade mit Admin-Rechten läuft (nur dann Kamera-Befehle ohne UAC-Abfrage)
-            gy = AddHint(p, L.T(Elevation.IsElevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") + "\n" +
+            gy = AddHint(p, L.T(Elevation.IsElevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") +
+                            (AdminAutostart.RelaunchProblem != null ? "\n" + AdminAutostart.RelaunchProblem : "") + "\n" +
                             L.T("settings.cameras.hint"), gy + 98);
             p.Height = gy + 8;
 
@@ -3780,6 +3781,30 @@ namespace AVTrayController
             return code;
         }
 
+        // Ohne Admin-Rechte ausführen, Exit-Code und erste Zeile der Ausgabe (Fehlermeldung) zurückgeben
+        public static int RunCapture(string file, string args, out string output)
+        {
+            output = "";
+            try
+            {
+                var enc = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+                var psi = new ProcessStartInfo(file, args)
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardOutputEncoding = enc, StandardErrorEncoding = enc
+                };
+                using (var p = Process.Start(psi))
+                {
+                    string text = p.StandardError.ReadToEnd() + "\n" + p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(15000);
+                    foreach (var line in text.Split('\n'))
+                        if (line.Trim().Length > 0) { output = line.Trim(); break; }
+                    return p.HasExited ? p.ExitCode : -1;
+                }
+            }
+            catch (Exception ex) { output = ex.Message; return -1; }
+        }
+
         // Ohne Admin-Rechte ausführen und den Exit-Code zurückgeben
         public static int RunQuiet(string file, string args)
         {
@@ -3870,13 +3895,25 @@ namespace AVTrayController
         // Von Hand gestartet (ohne Admin-Rechte), obwohl der Admin-Start eingerichtet ist: still über die Aufgabe neu
         // starten – sonst käme bei jedem Kamera-Befehl die UAC-Abfrage. Nur wenn die Aufgabe genau diese EXE startet
         // (sonst liefe z. B. eine ältere Version). true = neue Instanz gestartet, diese beendet sich.
+        // Warum der Neustart nicht geklappt hat (wird in den Einstellungen angezeigt), sonst null
+        public static string RelaunchProblem;
+
         public static bool RelaunchViaTask()
         {
             if (Elevation.IsElevated) return false;
+            if (!Exists()) return false;   // kein Admin-Start eingerichtet – kein Problem
             string path = Settings.Get("AdminTaskPath", null);
-            if (path == null || !string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return false;
-            if (!Exists()) return false;
-            return Elevation.RunQuiet("schtasks.exe", "/run /tn \"" + TaskName + "\"") == 0;
+            if (path == null) { RelaunchProblem = L.T("admin.relaunch.noPath"); return false; }
+            if (!string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+            {
+                RelaunchProblem = L.T("admin.relaunch.otherExe", path);
+                return false;
+            }
+            string output;
+            int code = Elevation.RunCapture("schtasks.exe", "/run /tn \"" + TaskName + "\"", out output);
+            if (code == 0) return true;
+            RelaunchProblem = L.T("admin.relaunch.failed", output.Length > 0 ? output : L.T("admin.errorCode", code));
+            return false;
         }
 
         // Neue Instanz mit Admin-Rechten starten (über die Aufgabe, sonst per UAC-Abfrage); danach beendet sich der
