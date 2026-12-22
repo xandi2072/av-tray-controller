@@ -5209,7 +5209,7 @@ namespace AVTrayController
             int idx = Cameras.ChoiceIndex(cams);
             if (cams.Count == 0) { names.Add(L.T("menu.noCamera")); idx = 0; }
             lstCam.SetItems(names, idx);                 // Liste: nichts markiert, wenn die Kameras aus sind
-            ddCam.SetItems(names, Math.Max(0, idx));
+            ddCam.SetItems(names, idx >= 0 ? idx : cams.Count > 1 ? 1 : 0);   // Kameras aus: erste Kamera zeigen, nicht "Alle"
             lstCam.Enabled = ddCam.Enabled = cams.Count > 1;   // Auswahl nur sinnvoll bei mehreren Kameras
         }
 
