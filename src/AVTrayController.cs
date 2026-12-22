@@ -803,11 +803,25 @@ namespace AVTrayController
             set { Put("VolumeSound", value); }
         }
 
-        // Geräteauswahl in Menü und Panel: true = als Liste (ein Klick), false = zum Aufklappen (Untermenü / Auswahlfeld)
-        public static bool DeviceLists
+        // Geräteauswahl getrennt für Panel und Menü: true = als Liste (ein Klick), false = zum Aufklappen
+        // (Auswahlfeld / Untermenü). Vorgabe: früherer gemeinsamer Wert "DeviceLists"
+        public static bool DeviceListsPanel
         {
-            get { return Get("DeviceLists", "1") == "1"; }
-            set { Put("DeviceLists", value ? "1" : "0"); }
+            get { return Get("DeviceListsPanel", Get("DeviceLists", "1")) == "1"; }
+            set { Put("DeviceListsPanel", value ? "1" : "0"); }
+        }
+
+        public static bool DeviceListsMenu
+        {
+            get { return Get("DeviceListsMenu", Get("DeviceLists", "1")) == "1"; }
+            set { Put("DeviceListsMenu", value ? "1" : "0"); }
+        }
+
+        public static bool DeviceListsFor(string style) { return style == TrayStyle.Menu ? DeviceListsMenu : DeviceListsPanel; }
+
+        public static void SetDeviceListsFor(string style, bool value)
+        {
+            if (style == TrayStyle.Menu) DeviceListsMenu = value; else DeviceListsPanel = value;
         }
 
         public static bool OverlayDetails
@@ -2816,11 +2830,21 @@ namespace AVTrayController
             style.SetItems(new[] { L.T("settings.style.panel"), L.T("settings.style.menu") }, Math.Max(0, Array.IndexOf(styles, TrayStyle.Current)));
             p.Controls.Add(style);
 
-            p.Controls.Add(Header(L.T("settings.devices"), Col2, 88));
+            // Geräteauswahl gilt je Stil getrennt – angezeigt wird die Einstellung des gerade gewählten Stils
+            var deviceHeader = Header("", Col2, 88);
+            p.Controls.Add(deviceHeader);
             var deviceMode = new ModernDropDown { Location = new Point(Col2, 116), Width = Col };
-            deviceMode.SetItems(new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") }, Settings.DeviceLists ? 0 : 1);
             p.Controls.Add(deviceMode);
-            deviceMode.SelectedIndexChanged += (s, e) => Settings.DeviceLists = deviceMode.SelectedIndex == 0;
+            Action showDeviceMode = () =>
+            {
+                string st = styles[Math.Max(0, style.SelectedIndex)];
+                deviceHeader.Text = L.T(st == TrayStyle.Menu ? "settings.devices.menu" : "settings.devices.panel");
+                deviceMode.SetItems(new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") }, Settings.DeviceListsFor(st) ? 0 : 1);
+            };
+            showDeviceMode();
+            deviceMode.SelectedIndexChanged += (s, e) =>
+                Settings.SetDeviceListsFor(styles[Math.Max(0, style.SelectedIndex)], deviceMode.SelectedIndex == 0);
+            style.SelectedIndexChanged += (s, e) => showDeviceMode();
 
             // Statusmeldungen: an/aus, Position, Größe, Anzeigedauer, ausführlich
             int gy = 172;
@@ -5228,7 +5252,7 @@ namespace AVTrayController
             int y = pad;
             // Kamerasteuerung aus: keine Kamera-Kachel/-Auswahl, kein "Kameras + Mikros"; zwei breitere Kacheln
             bool cam = Settings.CameraControl;
-            bool lists = Settings.DeviceLists;
+            bool lists = Settings.DeviceListsPanel;
             tileCam.Visible = lblCam.Visible = btnPrivacy.Visible = cam;
             lstCam.Visible = cam && lists;
             ddCam.Visible = cam && !lists;
@@ -6626,12 +6650,7 @@ namespace AVTrayController
                 if (keepOpen && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
                 keepOpen = false;
             };
-            menu.Opening += (s, e) =>
-            {
-                Palette.Refresh();   // Hell/Dunkel bei jedem Öffnen neu prüfen
-                UpdateMenuTexts();
-                FillDeviceItems(menu);
-            };
+            menu.Opening += (s, e) => PrepareMenu();
 
             int total, muted;
             Audio.GetMicMuteState(out total, out muted);
@@ -6706,6 +6725,9 @@ namespace AVTrayController
                 RunTop(Bindings.Get(TrayIcons.LeftClickTrigger(kind)));
             };
             ni.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right && TrayStyle.Current == TrayStyle.Panel) ShowQuickPanel(); };
+            // Kompaktes Menü schon beim Drücken füllen: Die Position wird vor "Opening" aus der bisherigen Größe berechnet –
+            // ändert sich die Größe erst dort (z. B. Geräteauswahl umgestellt), stand das Menü mitten im Bildschirm
+            ni.MouseDown += (s, e) => { if (e.Button == MouseButtons.Right && TrayStyle.Current == TrayStyle.Menu) PrepareMenu(); };
             return ni;
         }
 
@@ -6968,7 +6990,7 @@ namespace AVTrayController
             bool camsOn = cam && Camera.IsOn && Cameras.Cached().Count > 0;
             // Kamerasteuerung aus: Kamera-Einträge und "Kameras + Mikrofone" (wäre dasselbe wie "Mikrofone") ausblenden
             camItem.Visible = privacyItem.Visible = cam;
-            camMenu.Visible = cam && !Settings.DeviceLists;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
+            camMenu.Visible = cam && !Settings.DeviceListsMenu;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
             allItem.Text = Esc(L.T(cam ? "menu.all" : "menu.allNoCam"));
             allItem.Checked = micsOn || soundOn || camsOn;
             privacyItem.Text = Esc(L.T("menu.privacy"));
@@ -7386,13 +7408,22 @@ namespace AVTrayController
 
         // Wiedergabegeräte und Mikrofone als Liste direkt im Menü (ein Klick statt Untermenü):
         // Überschrift, darunter die Geräte; das aktuelle Standardgerät mit Akzentstrich
+        // Menü auf den aktuellen Stand bringen (beim Rechtsklick-Druck und nochmal beim Öffnen – dann ohne Größenänderung)
+        void PrepareMenu()
+        {
+            if (trayMenu == null) return;
+            Palette.Refresh();   // Hell/Dunkel bei jedem Öffnen neu prüfen
+            UpdateMenuTexts();
+            FillDeviceItems(trayMenu);
+        }
+
         void FillDeviceItems(ContextMenuStrip menu)
         {
             menu.SuspendLayout();
             foreach (var it in deviceItems) { menu.Items.Remove(it); it.Dispose(); }
             deviceItems.Clear();
             int at = menu.Items.IndexOf(camMenu) + 1;
-            if (!Settings.DeviceLists)
+            if (!Settings.DeviceListsMenu)
             {
                 // zum Aufklappen: je ein Untermenü für Wiedergabegerät und Mikrofon
                 foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
