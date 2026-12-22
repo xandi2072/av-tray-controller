@@ -1398,6 +1398,324 @@ namespace AVTrayController
         }
     }
 
+    // Farbauswahl als Farbfelder (wie die Akzentfarbe in den Windows-Einstellungen): Windows-Akzentfarbe, Vorgaben und
+    // ein Feld für eine eigene Farbe (öffnet ein Farbraster, darunter "Weitere Farben…" = Windows-Farbdialog)
+    class ColorSwatches : ModernControl
+    {
+        public const int Columns = 5;
+        readonly string[] presets = TrayIcons.ColorPresets;
+        int CustomIndex { get { return presets.Length; } }
+        string chosen = TrayIcons.ColorAccent, custom;
+        int hot = -1, focusIndex;
+        readonly ToolTip tip = new ToolTip();
+        public event EventHandler ValueChanged;
+
+        public ColorSwatches() { Size = new Size(172, 64); Cursor = Cursors.Hand; }
+
+        // gespeicherter Wert: "accent" oder #RRGGBB
+        public string Value
+        {
+            get { return chosen; }
+            set
+            {
+                chosen = value;
+                if (Array.IndexOf(presets, value) < 0 && Parse(value) != Color.Empty) custom = value;
+                focusIndex = Math.Max(0, SelectedIndex);
+                Invalidate();
+            }
+        }
+
+        // zuletzt gewählte eigene Farbe (bleibt im Feld, auch wenn gerade eine Vorgabe gewählt ist)
+        public string Custom { get { return custom; } set { custom = Parse(value) != Color.Empty ? value : null; Invalidate(); } }
+
+        int SelectedIndex { get { int i = Array.IndexOf(presets, chosen); return i >= 0 ? i : CustomIndex; } }
+
+        static Color Parse(string v)
+        {
+            if (v == null || v.Length != 7 || v[0] != '#') return Color.Empty;
+            try { return ColorTranslator.FromHtml(v); } catch (Exception) { return Color.Empty; }
+        }
+
+        public static string Hex(Color c) { return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
+
+        Color ColorOf(int i)
+        {
+            if (i == 0) return Palette.AccentFor(false);
+            if (i < presets.Length) return Parse(presets[i]);
+            return Parse(custom);   // Color.Empty = noch keine eigene Farbe
+        }
+
+        string NameOf(int i)
+        {
+            if (i < presets.Length) return L.T("settings.iconColor." + TrayIcons.ColorPresetKeys[i]);
+            if (custom == null) return L.T("settings.iconColor.custom");
+            return L.T(i == SelectedIndex ? "settings.iconColor.customEdit" : "settings.iconColor.customValue", custom);
+        }
+
+        int Gap { get { return Dpi.S(8); } }
+        int Tile { get { return (Height - Gap) / 2; } }
+
+        Rectangle TileRect(int i)
+        {
+            int t = Tile;
+            return new Rectangle((i % Columns) * (t + Gap), (i / Columns) * (t + Gap), t, t);
+        }
+
+        int IndexAt(Point p)
+        {
+            for (int i = 0; i <= CustomIndex; i++) if (TileRect(i).Contains(p)) return i;
+            return -1;
+        }
+
+        void SetValue(string v)
+        {
+            chosen = v;
+            Invalidate();
+            if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+        }
+
+        void Choose(int i)
+        {
+            if (!Enabled || i < 0) return;
+            focusIndex = i;
+            if (i < presets.Length) { if (chosen != presets[i]) SetValue(presets[i]); return; }
+            // eigenes Feld: vorhandene eigene Farbe mit einem Klick wählen, erneuter Klick (oder noch keine) öffnet die Auswahl
+            if (custom != null && SelectedIndex != CustomIndex) SetValue(custom);
+            else ShowPicker();
+        }
+
+        void ShowPicker()
+        {
+            var grid = new ColorGrid(Parse(custom));
+            var host = new ToolStripControlHost(grid) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = grid.Size };
+            var popup = new ToolStripDropDown { Padding = Padding.Empty, DropShadowEnabled = true };
+            popup.Items.Add(host);
+            popup.HandleCreated += (s, e) => Theme.RoundCorners(popup.Handle);
+            grid.Chosen += c => { popup.Close(); custom = Hex(c); SetValue(custom); };
+            grid.More += () =>
+            {
+                popup.Close();
+                Color start = Parse(custom) != Color.Empty ? Parse(custom) : TrayIcons.IconColor;
+                using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = start })
+                    if (dlg.ShowDialog(FindForm()) == DialogResult.OK) { custom = Hex(dlg.Color); SetValue(custom); }
+            };
+            popup.Closed += (s, e) => BeginInvoke((Action)(() => popup.Dispose()));
+            var r = TileRect(CustomIndex);
+            popup.Show(this, new Point(Math.Max(0, r.Right - grid.Width), r.Bottom + Dpi.S(4)));
+            grid.Focus();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int i = IndexAt(e.Location);
+            if (i != hot)
+            {
+                hot = i;
+                tip.SetToolTip(this, i >= 0 ? NameOf(i) : null);
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Location)); } base.OnMouseClick(e); }
+
+        protected override bool IsInputKey(Keys k)
+        {
+            return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int n = CustomIndex + 1, f = focusIndex;
+            if (e.KeyCode == Keys.Left) f = Math.Max(0, f - 1);
+            else if (e.KeyCode == Keys.Right) f = Math.Min(n - 1, f + 1);
+            else if (e.KeyCode == Keys.Up && f >= Columns) f -= Columns;
+            else if (e.KeyCode == Keys.Down && f + Columns < n) f += Columns;
+            else if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Choose(f); e.Handled = true; }
+            if (f != focusIndex) { focusIndex = f; Invalidate(); }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnGotFocus(EventArgs e) { focusIndex = Math.Max(0, SelectedIndex); base.OnGotFocus(e); }
+
+        protected override void Dispose(bool disposing) { if (disposing) tip.Dispose(); base.Dispose(disposing); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F;
+            int inset = Dpi.S(4);
+            int sel = SelectedIndex;
+            for (int i = 0; i <= CustomIndex; i++)
+            {
+                var r = TileRect(i);
+                var inner = new Rectangle(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset);
+                Color c = ColorOf(i);
+                // Ring: gewählt (2 px), sonst beim Überfahren dünn
+                if (i == sel || (i == hot && Enabled))
+                {
+                    float w = i == sel ? 2 * u : 1;
+                    var rr = new RectangleF(r.X + w / 2, r.Y + w / 2, r.Width - w, r.Height - w);
+                    Color ring = !Enabled ? Palette.Disabled : i == sel ? Palette.Fore : Palette.BorderStrong;
+                    using (var p = Palette.Round(rr, 6 * u))
+                    using (var pen = new Pen(ring, w)) g.DrawPath(pen, p);
+                }
+                if (Focused && ShowFocusCues && i == focusIndex && i != sel)
+                    using (var p = Palette.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 6 * u))
+                    using (var pen = new Pen(Palette.ForeDim) { DashStyle = DashStyle.Dot }) g.DrawPath(pen, p);
+                using (var p = Palette.Round(inner, 4 * u))
+                {
+                    if (c == Color.Empty)
+                    {
+                        // noch keine eigene Farbe: neutrales Feld mit "+"
+                        using (var b = new SolidBrush(Palette.Surface)) g.FillPath(b, p);
+                        using (var p2 = Palette.Round(new RectangleF(inner.X + 0.5f, inner.Y + 0.5f, inner.Width - 1, inner.Height - 1), 4 * u))
+                        using (var pen = new Pen(Palette.Border)) g.DrawPath(pen, p2);
+                        float cx = inner.X + inner.Width / 2f, cy = inner.Y + inner.Height / 2f, l = 5 * u;
+                        using (var pen = new Pen(Enabled ? Palette.ForeDim : Palette.Disabled, 1.4f * u))
+                        {
+                            g.DrawLine(pen, cx - l, cy, cx + l, cy);
+                            g.DrawLine(pen, cx, cy - l, cx, cy + l);
+                        }
+                        continue;
+                    }
+                    if (!Enabled) c = Palette.Mix(c, Palette.Window, 0.65f);
+                    using (var b = new SolidBrush(c)) g.FillPath(b, p);
+                    // feine Kante, damit helle/dunkle Farben sich vom Hintergrund abheben
+                    using (var p2 = Palette.Round(new RectangleF(inner.X + 0.5f, inner.Y + 0.5f, inner.Width - 1, inner.Height - 1), 4 * u))
+                    using (var pen = new Pen(Color.FromArgb(Palette.Dark ? 40 : 30, Palette.Dark ? Color.White : Color.Black))) g.DrawPath(pen, p2);
+                }
+                // Windows-Akzentfarbe: kleines 2×2-Raster als Zeichen "folgt Windows"
+                if (i == 0)
+                {
+                    bool light = c.R * 0.299 + c.G * 0.587 + c.B * 0.114 > 150;
+                    Color mark = Color.FromArgb(Enabled ? 220 : 120, light ? Color.Black : Color.White);
+                    int q = Math.Max(2, Dpi.S(3)), gp = Math.Max(1, Dpi.S(1));
+                    int mx = inner.X + (inner.Width - 2 * q - gp) / 2, my = inner.Y + (inner.Height - 2 * q - gp) / 2;
+                    var old = g.SmoothingMode;
+                    g.SmoothingMode = SmoothingMode.None;
+                    g.PixelOffsetMode = PixelOffsetMode.None;
+                    using (var b = new SolidBrush(mark))
+                        for (int k = 0; k < 4; k++) g.FillRectangle(b, mx + (k % 2) * (q + gp), my + (k / 2) * (q + gp), q, q);
+                    g.SmoothingMode = old;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                }
+            }
+        }
+    }
+
+    // Farbraster im Popup des eigenen Farbfelds; unten "Weitere Farben…" (Windows-Farbdialog)
+    class ColorGrid : Control
+    {
+        const int Cols = 11, Rows = 4;
+        static readonly float[] Hues = { 0, 25, 45, 95, 150, 180, 205, 230, 260, 290, 325 };
+        static readonly float[] Light = { 0.72f, 0.58f, 0.45f, 0.33f };
+        readonly Color[] colors = new Color[Cols * Rows];
+        readonly Color current;
+        int hot = -1, focusIndex = -1;
+        readonly int tile, gap, pad, moreH;
+        public event Action<Color> Chosen;
+        public event Action More;
+
+        public ColorGrid(Color current)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            this.current = current;
+            Font = Theme.MenuFont;
+            Cursor = Cursors.Hand;
+            tile = Dpi.S(22); gap = Dpi.S(4); pad = Dpi.S(8); moreH = Dpi.S(34);
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                    colors[r * Cols + c] = c == Cols - 1
+                        ? FromHsl(0, 0, 0.78f - r * 0.18f)                       // letzte Spalte: Grautöne
+                        : FromHsl(Hues[c], 0.72f, Light[r]);
+            for (int i = 0; i < colors.Length; i++) if (colors[i].ToArgb() == current.ToArgb()) focusIndex = i;
+            Size = new Size(2 * pad + Cols * tile + (Cols - 1) * gap, 2 * pad + Rows * tile + (Rows - 1) * gap + Dpi.S(4) + moreH);
+        }
+
+        static Color FromHsl(float h, float s, float l)
+        {
+            float c = (1 - Math.Abs(2 * l - 1)) * s, x = c * (1 - Math.Abs(h / 60f % 2 - 1)), m = l - c / 2;
+            float r = 0, g = 0, b = 0;
+            if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+            else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+            return Color.FromArgb((int)Math.Round((r + m) * 255), (int)Math.Round((g + m) * 255), (int)Math.Round((b + m) * 255));
+        }
+
+        Rectangle TileRect(int i) { return new Rectangle(pad + (i % Cols) * (tile + gap), pad + (i / Cols) * (tile + gap), tile, tile); }
+        Rectangle MoreRect { get { return new Rectangle(Dpi.S(4), Height - moreH - Dpi.S(4), Width - Dpi.S(8), moreH); } }
+
+        // Index des Felds, colors.Length = "Weitere Farben…", -1 = nichts
+        int IndexAt(Point p)
+        {
+            for (int i = 0; i < colors.Length; i++) if (TileRect(i).Contains(p)) return i;
+            return MoreRect.Contains(p) ? colors.Length : -1;
+        }
+
+        void Choose(int i)
+        {
+            if (i >= 0 && i < colors.Length) { if (Chosen != null) Chosen(colors[i]); }
+            else if (i == colors.Length && More != null) More();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { int i = IndexAt(e.Location); if (i != hot) { hot = i; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Choose(IndexAt(e.Location)); base.OnMouseClick(e); }
+
+        protected override bool IsInputKey(Keys k)
+        {
+            return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || k == Keys.Enter || base.IsInputKey(k);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int n = colors.Length, f = focusIndex < 0 ? 0 : focusIndex;
+            if (e.KeyCode == Keys.Left && f < n) f = Math.Max(0, f - 1);
+            else if (e.KeyCode == Keys.Right && f < n) f = Math.Min(n - 1, f + 1);
+            else if (e.KeyCode == Keys.Up) f = f == n ? n - Cols : Math.Max(f % Cols, f - Cols);
+            else if (e.KeyCode == Keys.Down) f = f + Cols < n ? f + Cols : n;
+            else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) { Choose(f); return; }
+            focusIndex = f;
+            Invalidate();
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            Color back = Palette.Dark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 249);
+            Color hover = Palette.Dark ? Color.FromArgb(62, 62, 62) : Color.FromArgb(232, 232, 232);
+            g.Clear(back);
+            float u = Dpi.F;
+            for (int i = 0; i < colors.Length; i++)
+            {
+                var r = TileRect(i);
+                bool sel = colors[i].ToArgb() == current.ToArgb();
+                using (var p = Palette.Round(r, 3 * u))
+                using (var b = new SolidBrush(colors[i])) g.FillPath(b, p);
+                if (sel || i == hot || i == focusIndex)
+                {
+                    // Ring außen um das Feld (gewählt kräftig, sonst dünn)
+                    float w = sel ? 2 * u : 1;
+                    var rr = new RectangleF(r.X - 2 * u + w / 2, r.Y - 2 * u + w / 2, r.Width + 4 * u - w, r.Height + 4 * u - w);
+                    using (var p = Palette.Round(rr, 4 * u))
+                    using (var pen = new Pen(sel ? Palette.Fore : Palette.BorderStrong, w)) g.DrawPath(pen, p);
+                }
+            }
+            var m = MoreRect;
+            if (hot == colors.Length || focusIndex == colors.Length)
+                using (var p = Palette.Round(new RectangleF(m.X, m.Y + u, m.Width, m.Height - 2 * u), 4 * u))
+                using (var b = new SolidBrush(hover)) g.FillPath(b, p);
+            TextRenderer.DrawText(g, L.T("settings.iconColor.more"), Font, new Rectangle(m.X + Dpi.S(12), m.Y, m.Width - Dpi.S(24), m.Height),
+                Palette.Fore, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+    }
+
     // Offene Auswahlliste (ohne Aufklappen): eine Zeile pro Eintrag, gewählter Eintrag hinterlegt mit Akzentstrich
     class DeviceList : ModernControl
     {
@@ -2669,19 +2987,9 @@ namespace AVTrayController
                 TrayIcons.Colored ? 1 + Math.Max(0, Array.IndexOf(TrayIcons.Effects, TrayIcons.Effect)) : 0);
             p.Controls.Add(iconStyle);
             p.Controls.Add(Header(L.T("settings.iconColor"), Col2, y));
-            var iconColor = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
+            // Farbe als Farbfelder: Windows-Akzentfarbe, acht Vorgaben, eigene Farbe
+            var iconColor = new ColorSwatches { Location = new Point(Col2, y + 30), Custom = TrayIcons.CustomColor, Value = TrayIcons.ColorSetting, Enabled = TrayIcons.Colored };
             p.Controls.Add(iconColor);
-            Action fillColors = () =>
-            {
-                var names = new List<string>();
-                foreach (var k2 in TrayIcons.ColorPresetKeys) names.Add(L.T("settings.iconColor." + k2));
-                string cur = TrayIcons.ColorSetting;
-                int idx = Array.IndexOf(TrayIcons.ColorPresets, cur);
-                names.Add(idx < 0 ? L.T("settings.iconColor.customValue", cur) : L.T("settings.iconColor.custom"));
-                iconColor.SetItems(names, idx < 0 ? names.Count - 1 : idx);
-                iconColor.Enabled = TrayIcons.Colored;
-            };
-            fillColors();
             Action iconsChanged = () =>
             {
                 if (onIconsChanged != null) onIconsChanged();
@@ -2693,24 +3001,15 @@ namespace AVTrayController
                 TrayIcons.Look = i == 0 ? TrayIcons.LookWindows : TrayIcons.LookColor;
                 if (i > 0) TrayIcons.Effect = TrayIcons.Effects[i - 1];
                 iconColor.Enabled = i > 0;
-                iconColor.Invalidate();
                 iconsChanged();
             };
-            EventHandler colorChosen = (s, e) =>
+            iconColor.ValueChanged += (s, e) =>
             {
-                int i = iconColor.SelectedIndex;
-                if (i < TrayIcons.ColorPresets.Length) TrayIcons.ColorSetting = TrayIcons.ColorPresets[i];
-                else
-                    using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = TrayIcons.IconColor })
-                        if (dlg.ShowDialog(this) == DialogResult.OK)
-                            TrayIcons.ColorSetting = "#" + dlg.Color.R.ToString("X2") + dlg.Color.G.ToString("X2") + dlg.Color.B.ToString("X2");
-                fillColors();   // auch bei Abbruch: Auswahl wieder auf die gespeicherte Farbe
+                TrayIcons.ColorSetting = iconColor.Value;
+                if (iconColor.Custom != null) TrayIcons.CustomColor = iconColor.Custom;
                 iconsChanged();
             };
-            iconColor.SelectedIndexChanged += colorChosen;
-            // "Eigene Farbe" erneut gewählt: Farbauswahl wieder öffnen, um die Farbe zu ändern
-            iconColor.Reselected += (s, e) => { if (iconColor.SelectedIndex >= TrayIcons.ColorPresets.Length) colorChosen(s, e); };
-            y += 80;
+            y += 112;
             Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
             var live = new ToggleSwitch { Text = L.T("settings.live.text"), Checked = TrayIcons.LiveWarning, Location = new Point(16, y + 30), Width = W - 32 };
@@ -5102,6 +5401,13 @@ namespace AVTrayController
         {
             get { return Settings.Get("IconColor", ColorAccent); }
             set { Settings.Put("IconColor", value); }
+        }
+
+        // zuletzt gewählte eigene Farbe (#RRGGBB), bleibt im Feld "Eigene Farbe", auch wenn eine Vorgabe gewählt ist
+        public static string CustomColor
+        {
+            get { string v = Settings.Get("IconColorCustom", null); if (v != null) return v; v = ColorSetting; return Array.IndexOf(ColorPresets, v) < 0 ? v : null; }
+            set { Settings.Put("IconColorCustom", value); }
         }
 
         public static Color IconColor

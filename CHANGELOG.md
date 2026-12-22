@@ -8,7 +8,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - App-Symbol („AV“) immer sichtbar, Symbole für Kamera, Ton und Mikrofon einzeln einblendbar – in der Reihenfolge Kamera, Ton, Mikrofon
 - Linksklick je Symbol frei belegbar (Standard: App-Symbol öffnet das Schnelleinstellungen-Panel, Geräte-Symbole schalten ihr Gerät aus/an)
 - Symbole in der Windows-Symbolschrift, scharf bei jeder Skalierung, hell/dunkel passend zur Taskleiste; Ton-Symbol zeigt die Lautstärke (0–3 Schallwellen)
-- Symbolstil „Wie Windows“ oder farbig: einfarbig, mit Verlauf, mit Glanz oder starkem Glanz; Farbe = Windows-Akzentfarbe, Vorgabe oder eigene Farbe, automatisch lesbar auf heller und dunkler Taskleiste
+- Symbolstil „Wie Windows“ oder farbig: einfarbig, mit Verlauf, mit Glanz oder starkem Glanz; Farbe per Farbfeld wählbar (wie in den Windows-Einstellungen): Windows-Akzentfarbe, acht Vorgaben oder eigene Farbe aus einem Farbraster bzw. „Weitere Farben…“; automatisch lesbar auf heller und dunkler Taskleiste
 - Live-Warnung: roter Punkt, solange eine App Kamera oder Mikrofon benutzt – am jeweiligen Symbol oder am App-Symbol, wenn dieses ausgeblendet ist; optional Statusmeldung bei Nutzungsbeginn
 - Tooltip am App-Symbol mit Nutzung, aktivem Set, Kamera, Wiedergabegerät (mit Lautstärke) und Mikrofon
 - Hinweisfenster beim ersten Start, wie man die Symbole aus dem Überlauf in die Taskleiste holt
