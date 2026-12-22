@@ -1421,7 +1421,7 @@ namespace AVTrayController
                 if (i == selected)
                 {
                     float h = 16 * u;
-                    using (var path = Palette.Round(new RectangleF(r.X + 2 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
+                    using (var path = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
                     using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, path);
                 }
                 // Text mit Abstand zum Akzentstrich
@@ -1837,7 +1837,7 @@ namespace AVTrayController
                 if (sel)
                 {
                     float h = 14 * u;
-                    using (var p = Palette.Round(new RectangleF(r.X + 2 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
+                    using (var p = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
                     using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
                 }
                 TextRenderer.DrawText(g, items[i], Font, new Rectangle(Dpi.S(14), i * rh, Width - Dpi.S(20), rh),
@@ -2468,11 +2468,11 @@ namespace AVTrayController
             if (i == selected && !ghost)
             {
                 float bh = 14 * u;
-                using (var p = Palette.Round(new RectangleF(r.X + 2 * u, firstCenter - bh / 2, 3 * u, bh), 1.5f * u))
+                using (var p = Palette.Round(new RectangleF(r.X + 5 * u, firstCenter - bh / 2, 3 * u, bh), 1.5f * u))
                 using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
             }
             Color fore = lifted ? Palette.Disabled : Palette.Fore, dim = lifted ? Palette.Disabled : Palette.ForeDim;
-            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(3), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);
+            SetList.DrawGrip(g, new Rectangle(r.X - Dpi.S(3), (int)Math.Round(firstCenter) - Dpi.S(16), Dpi.S(30), Dpi.S(32)), dim);   // DrawGrip rückt selbst 3 px weiter ein
             var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             // Nummer beginnt auf der Textlinie der Set-Liste; gleiche Textoptionen wie der Titel (sonst 1 px tiefer)
             // Nummer in Textfarbe wie der Titel (Andi); Feld genau so breit wie die größte Nummer – nie abgeschnitten
@@ -3434,7 +3434,7 @@ namespace AVTrayController
                 if (i == selected)
                 {
                     float h = 14 * u;
-                    using (var p = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
+                    using (var p = Palette.Round(new RectangleF(r.X + 8 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
                     using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, p);
                 }
                 DrawGrip(g, r, lifted ? Palette.Disabled : Palette.ForeDim);
@@ -3464,7 +3464,7 @@ namespace AVTrayController
         // zwei Spalten mit je drei Punkten: "hier anfassen" (auch im Befehlseditor)
         public static void DrawGrip(Graphics g, Rectangle r, Color c)
         {
-            float u = Dpi.F, d = 2.2f * u, x0 = r.X + 14 * u, cy = r.Y + r.Height / 2f;
+            float u = Dpi.F, d = 2.2f * u, x0 = r.X + 17 * u, cy = r.Y + r.Height / 2f;
             using (var b = new SolidBrush(c))
                 for (int col = 0; col < 2; col++)
                     for (int row = -1; row <= 1; row++)
@@ -4757,7 +4757,7 @@ namespace AVTrayController
             if (chosen)
             {
                 float u = Dpi.F, h = Math.Min(16 * u, r.Height - 8 * u);
-                using (var path = Palette.Round(new RectangleF(r.X + 2 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
+                using (var path = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
                 using (var b = new SolidBrush(Palette.Accent))
                     e.Graphics.FillPath(b, path);
             }
