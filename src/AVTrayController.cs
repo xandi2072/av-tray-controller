@@ -7578,10 +7578,17 @@ namespace AVTrayController
 
         void FillDeviceItems(ContextMenuStrip menu)
         {
-            menu.SuspendLayout();
-            foreach (var it in deviceItems) { menu.Items.Remove(it); it.Dispose(); }
+            // erst alle Geräte abfragen (in neue Liste), dann in einem Zug alte Einträge ersetzen
+            var old = new List<ToolStripItem>(deviceItems);
             deviceItems.Clear();
-            int at = menu.Items.IndexOf(camMenu) + 1;
+            Action swap = () =>
+            {
+                menu.SuspendLayout();
+                foreach (var it in old) { menu.Items.Remove(it); it.Dispose(); }
+                int at = menu.Items.IndexOf(camMenu) + 1;
+                for (int i = 0; i < deviceItems.Count; i++) menu.Items.Insert(at + i, deviceItems[i]);
+                menu.ResumeLayout();
+            };
             if (!Settings.DeviceListsMenu)
             {
                 // zum Aufklappen: je ein Untermenü für Wiedergabegerät und Mikrofon
@@ -7593,8 +7600,7 @@ namespace AVTrayController
                     deviceItems.Add(sub);
                 }
                 deviceItems.Add(new ToolStripSeparator());
-                for (int i = 0; i < deviceItems.Count; i++) menu.Items.Insert(at + i, deviceItems[i]);
-                menu.ResumeLayout();
+                swap();
                 return;
             }
             // Gruppen Kamera, Wiedergabe, Mikrofon als Liste. Leere Gruppen ("… nicht gefunden") stehen zusammen oben
@@ -7634,8 +7640,7 @@ namespace AVTrayController
                 deviceItems.AddRange(grp);
             }
             deviceItems.Add(new ToolStripSeparator());
-            for (int i = 0; i < deviceItems.Count; i++) menu.Items.Insert(at + i, deviceItems[i]);
-            menu.ResumeLayout();
+            swap();
         }
 
         void FillDeviceSubmenu(ToolStripMenuItem menu, EDataFlow flow)
