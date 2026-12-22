@@ -7608,22 +7608,30 @@ namespace AVTrayController
             };
             if (!Settings.DeviceListsMenu)
             {
-                // zum Aufklappen: je ein Untermenü für Wiedergabegerät und Mikrofon (Kamera: festes Untermenü camMenu);
-                // ohne Gerät statt Untermenü eine Zeile mit "nicht gefunden"
-                if (Settings.CameraControl && Cameras.Cached().Count == 0)
+                // zum Aufklappen: je ein Untermenü für Kamera, Wiedergabegerät und Mikrofon; ohne Gerät statt Untermenü eine
+                // Zeile mit "nicht gefunden". Wie bei der Liste: leere Gruppen zusammen oben, dann Trennstrich, dann die übrigen.
+                // (Das feste Kamera-Untermenü camMenu bleibt dafür ausgeblendet – die Kamera muss mitsortiert werden.)
+                camMenu.Visible = false;
+                var empties = new List<ToolStripItem>();
+                var subs = new List<ToolStripItem>();
+                if (Settings.CameraControl)
                 {
-                    camMenu.Visible = false;
-                    deviceItems.Add(new HeaderMenuItem(Esc(L.T("menu.camera")), L.T("qp.notFound")) { Bold = false });
+                    string camTitle = Esc(L.T("menu.camera"));
+                    if (Cameras.Cached().Count == 0) empties.Add(new HeaderMenuItem(camTitle, L.T("qp.notFound")) { Bold = false });
+                    else { var cs = MakeSubmenu(FillCameraMenu); cs.Text = camTitle; subs.Add(cs); }
                 }
                 foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
                 {
                     var f = flow;
                     string title = Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic"));
-                    if (Audio.List(flow).Count == 0) { deviceItems.Add(new HeaderMenuItem(title, L.T("qp.notFound")) { Bold = false }); continue; }
+                    if (Audio.List(flow).Count == 0) { empties.Add(new HeaderMenuItem(title, L.T("qp.notFound")) { Bold = false }); continue; }
                     var sub = MakeSubmenu(m => FillDeviceSubmenu(m, f));
                     sub.Text = title;
-                    deviceItems.Add(sub);
+                    subs.Add(sub);
                 }
+                deviceItems.AddRange(empties);
+                if (empties.Count > 0 && subs.Count > 0) deviceItems.Add(new ToolStripSeparator());
+                deviceItems.AddRange(subs);
                 deviceItems.Add(new ToolStripSeparator());
                 swap();
                 return;
