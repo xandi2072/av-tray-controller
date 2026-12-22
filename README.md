@@ -20,7 +20,7 @@
 - **Linksklick je Symbol und Strg+Alt+M** mit beliebigen Befehlslisten belegen
 - **Tooltip am App-Symbol** mit aktuellen Geräten, Lautstärke und aktivem Set
 - **Statusmeldungen** am Bildschirm – Position, Größe, Anzeigedauer und Ausführlichkeit einstellbar
-- **Symbolstil** schlicht wie Windows oder farbig (einfarbig oder mit Glanz) – Windows-Akzentfarbe, Vorgabe oder eigene Farbe
+- **Symbolstil** schlicht wie Windows oder farbig (einfarbig oder mit Glanz) – Windows-Akzentfarbe oder eigene Farbe
 - **Hell-/Dunkelmodus** wie Windows oder fest eingestellt
 - **Kamerasteuerung abschaltbar** – für Rechner ohne Admin-Rechte
 - **Deutsch und Englisch** – weitere Sprachen über einfache Sprachdateien
