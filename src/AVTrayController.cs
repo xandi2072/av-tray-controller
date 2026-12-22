@@ -3964,25 +3964,29 @@ namespace AVTrayController
             return u.Contains(" IR ") || u.Contains("INFRARED") || u.Contains("INFRAROT") || u.Contains("HELLO");
         }
 
-        // Auswahlliste der Kameras: jede Kamera, bei mehreren dahinter "Alle Kameras".
+        // Auswahlliste der Kameras: bei mehreren zuerst "Alle Kameras", dann jede Kamera.
         // Markiert: "Alle Kameras", wenn alle aktiv sind, sonst die (erste) aktive Kamera; -1 = keine aktiv (Kameras aus)
+        static int Offset(List<CameraInfo> cams) { return cams.Count > 1 ? 1 : 0; }
+
         public static List<string> ChoiceNames(List<CameraInfo> cams)
         {
             var names = cams.ConvertAll(c => c.Name);
-            if (cams.Count > 1) names.Add(L.T("menu.camerasAll"));
+            if (cams.Count > 1) names.Insert(0, L.T("menu.camerasAll"));
             return names;
         }
 
         public static int ChoiceIndex(List<CameraInfo> cams)
         {
-            if (cams.Count > 1 && cams.TrueForAll(c => c.Enabled)) return cams.Count;
-            return cams.FindIndex(c => c.Enabled);
+            if (cams.Count > 1 && cams.TrueForAll(c => c.Enabled)) return 0;
+            int i = cams.FindIndex(c => c.Enabled);
+            return i < 0 ? -1 : i + Offset(cams);
         }
 
         // Befehl zum Eintrag i der Auswahlliste
         public static Command ChoiceCommand(List<CameraInfo> cams, int i)
         {
-            if (i == cams.Count) return new Command(Commands.CamEnableDevices);
+            if (cams.Count > 1 && i == 0) return new Command(Commands.CamEnableDevices);
+            i -= Offset(cams);
             return i >= 0 && i < cams.Count ? new Command(Commands.CamUse, cams[i].Id, cams[i].Name) : null;
         }
 
@@ -7475,7 +7479,7 @@ namespace AVTrayController
                 {
                     Checked = i == chosen,
                     Tag = ModernRenderer.ChoiceTag,
-                    ToolTipText = cams.Count > 1 && i < cams.Count ? L.T("menu.cameraOnlyThis") : null
+                    ToolTipText = cams.Count > 1 && i > 0 ? L.T("menu.cameraOnlyThis") : null
                 };
                 if (cams.Count > 1 && i != chosen) item.Click += (s, e) => RunTop(new List<Command> { cmd });
                 items.Add(item);
