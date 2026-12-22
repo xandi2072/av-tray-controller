@@ -16,7 +16,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 ### Schnelleinstellungen und Menü
 - Schnelleinstellungen-Panel per Rechtsklick: Kacheln für Kameras, Ton und Mikrofone, „Alles aus“, Geräteauswahl, Lautstärke für Wiedergabe und Mikrofon, Sets mit einem Klick
 - Alternativ kompaktes Menü mit Schaltern, Geräten und Sets; Untermenüs mit sauberem Abstand und auf Höhe des öffnenden Eintrags, Pfeile bündig mit den Schaltern
-- Geräteauswahl als Liste (ein Klick) oder zum Aufklappen – getrennt einstellbar für Panel und Menü, für Kameras, Wiedergabe und Mikrofon; bei mehreren Kameras zusätzlich „Alle Kameras“ (oben), markiert ist überall dasselbe (eine aktive Kamera oder „Alle Kameras“); Gruppen ohne Gerät zeigen nur eine Zeile „Kamera/Mikrofon … nicht gefunden“ und stehen zusammen oben
+- Geräteauswahl als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü, für Kameras, Wiedergabe und Mikrofon; bei mehreren Kameras zusätzlich „Alle Kameras“ (oben), markiert ist überall dasselbe (eine aktive Kamera oder „Alle Kameras“); Gruppen ohne Gerät zeigen nur eine Zeile „Kamera/Mikrofon … nicht gefunden“ und stehen zusammen oben
 - Ton beim Einstellen der Lautstärke im Panel: Windows-Ton oder ein eigener kurzer „Plopp“ (abschaltbar)
 
 ### Befehle, Sets und Tastenkürzel
