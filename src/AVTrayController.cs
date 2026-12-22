@@ -2842,12 +2842,12 @@ namespace AVTrayController
     {
         const int W = 560, Col = (W - 48) / 2, Col2 = 16 + Col + 16;
         readonly List<KeyValuePair<string, string>> languages;
-        readonly Panel pageGeneral, pageIcons;
+        readonly Panel pageGeneral, pageIcons, pageMessages;
         readonly SetsPage pageSets;
-        // Kamera-Zeile auf "Taskleiste & Kürzel": ausgegraut, wenn die Kamerasteuerung aus ist
+        // Kamera-Zeile auf "Taskleiste": ausgegraut, wenn die Kamerasteuerung aus ist
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
-        readonly ModernButton tabGeneral, tabIcons, tabSets;
+        readonly ModernButton tabGeneral, tabIcons, tabMessages, tabSets;
         readonly Font bold;
 
         // onLanguageChanged: nach Sprachwechsel; onStyleChanged: Rechtsklick-Stil geändert;
@@ -2863,19 +2863,24 @@ namespace AVTrayController
             StartPosition = FormStartPosition.CenterScreen;
             bold = new Font(Font.FontFamily, 10.5f, FontStyle.Bold);
 
-            // Seitenumschalter
-            tabGeneral = new ModernButton { Text = L.T("settings.tab.general"), Location = new Point(16, 16), Width = 160 };
-            tabIcons = new ModernButton { Text = L.T("settings.tab.icons"), Location = new Point(184, 16), Width = 190 };
-            tabSets = new ModernButton { Text = L.T("settings.tab.sets"), Location = new Point(382, 16), Width = 160 };
+            // Seitenumschalter: Allgemein · Taskleiste · Meldungen · Sets
+            const int TabW = (W - 32 - 3 * 8) / 4;
+            tabGeneral = new ModernButton { Text = L.T("settings.tab.general"), Location = new Point(16, 16), Width = TabW };
+            tabIcons = new ModernButton { Text = L.T("settings.tab.icons"), Location = new Point(16 + (TabW + 8), 16), Width = TabW };
+            tabMessages = new ModernButton { Text = L.T("settings.tab.messages"), Location = new Point(16 + 2 * (TabW + 8), 16), Width = TabW };
+            tabSets = new ModernButton { Text = L.T("settings.tab.sets"), Location = new Point(W - 16 - TabW, 16), Width = TabW };
             Controls.Add(tabGeneral);
             Controls.Add(tabIcons);
+            Controls.Add(tabMessages);
             Controls.Add(tabSets);
             pageGeneral = new Panel { Location = new Point(0, 64), Width = W };
             pageIcons = new Panel { Location = new Point(0, 64), Width = W };
+            pageMessages = new Panel { Location = new Point(0, 64), Width = W };
             Controls.Add(pageGeneral);
             Controls.Add(pageIcons);
+            Controls.Add(pageMessages);
 
-            // ---------- Seite "Allgemein" ----------
+            // ---------- Seite "Allgemein": Sprache, Darstellung, Start, Tastenkürzel, Kameras ----------
             var p = pageGeneral;
             p.Controls.Add(Header(L.T("settings.language"), 16, 8));
             var language = new ModernDropDown { Location = new Point(16, 36), Width = Col };
@@ -2892,65 +2897,17 @@ namespace AVTrayController
                 Math.Max(0, Array.IndexOf(themeModes, Theme.Mode)));
             p.Controls.Add(theme);
 
-            p.Controls.Add(Header(L.T("settings.style"), 16, 88));
-            var styles = new[] { TrayStyle.Panel, TrayStyle.Menu };
-            var style = new ModernDropDown { Location = new Point(16, 116), Width = Col };
-            style.SetItems(new[] { L.T("settings.style.panel"), L.T("settings.style.menu") }, Math.Max(0, Array.IndexOf(styles, TrayStyle.Current)));
-            p.Controls.Add(style);
-
-            p.Controls.Add(Header(L.T("settings.devices"), Col2, 88));
-            var deviceMode = new ModernDropDown { Location = new Point(Col2, 116), Width = Col };
-            deviceMode.SetItems(new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") }, Settings.DeviceLists ? 0 : 1);
-            p.Controls.Add(deviceMode);
-            deviceMode.SelectedIndexChanged += (s, e) => Settings.DeviceLists = deviceMode.SelectedIndex == 0;
-
-            // Statusmeldungen: an/aus, Position, Größe, Anzeigedauer, ausführlich
-            int gy = 172;
+            int gy = 100;
             Separator(p, gy - 12);
-            p.Controls.Add(Header(L.T("settings.messages"), 16, gy));
-            var overlay = new ToggleSwitch { Text = L.T("settings.overlay"), Checked = Settings.ShowOverlay, Location = new Point(16, gy + 30), Width = W - 32 };
-            p.Controls.Add(overlay);
-            gy += 66;
-            p.Controls.Add(SubLabel(L.T("settings.overlay.position"), 16, gy));
-            p.Controls.Add(SubLabel(L.T("settings.overlay.size"), Col2, gy));
-            var position = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
-            position.SetItems(Array.ConvertAll(Settings.OverlayPositions, k => L.T("settings.overlay.pos." + k)),
-                Math.Max(0, Array.IndexOf(Settings.OverlayPositions, Settings.OverlayPosition)));
-            var overlaySize = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
-            overlaySize.SetItems(Array.ConvertAll(Settings.OverlaySizes, k => L.T("settings.overlay.size." + k)),
-                Math.Max(0, Array.IndexOf(Settings.OverlaySizes, Settings.OverlaySize)));
-            p.Controls.Add(position);
-            p.Controls.Add(overlaySize);
-            gy += 70;
-            p.Controls.Add(SubLabel(L.T("settings.overlay.duration"), 16, gy));
-            p.Controls.Add(SubLabel(L.T("settings.overlay.details"), Col2, gy));
-            var durations = new List<string>();
-            for (int i = 1; i <= 20; i++)
-                durations.Add(L.T("settings.overlay.seconds", (i * 0.5).ToString("0.0", CultureInfo.CurrentCulture)));
-            var duration = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
-            duration.SetItems(durations, Settings.OverlayDuration / 500 - 1);
-            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(Col2, gy + 26), Width = Col };
-            p.Controls.Add(duration);
-            p.Controls.Add(details);
-            gy += 66;
-            gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
-
-            Separator(p, gy - 8);
             p.Controls.Add(Header(L.T("settings.startup"), 16, gy));
-            var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = Col };
+            var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = W - 32 };
             p.Controls.Add(auto);
-            // rechts daneben: Ton beim Ändern der Lautstärke
-            p.Controls.Add(Header(L.T("settings.volumeSound"), Col2, gy));
-            var volumeSound = new ModernDropDown { Location = new Point(Col2, gy + 28), Width = Col };
-            volumeSound.SetItems(new[] { L.T("settings.volumeSound.off"), L.T("settings.volumeSound.windows"), L.T("settings.volumeSound.pop") },
-                Math.Max(0, Array.IndexOf(Settings.VolumeSounds, Settings.VolumeSound)));
-            p.Controls.Add(volumeSound);
-            volumeSound.SelectedIndexChanged += (s, e) =>
-            {
-                Settings.VolumeSound = Settings.VolumeSounds[volumeSound.SelectedIndex];
-                VolumeFeedback.Play();   // gleich anhören
-            };
             gy += 80;
+
+            // Tastenkürzel: löst beliebige Befehle aus (nicht nur Sets) – daher hier und nicht bei den Sets
+            Separator(p, gy - 10);
+            p.Controls.Add(Header(L.T("settings.hotkey"), 16, gy));
+            gy = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), gy + 32) + 10;
 
             // Kameras: Steuerung an/aus (braucht Admin-Rechte); Admin-Start gehört nur hierher
             Separator(p, gy - 10);
@@ -2965,7 +2922,7 @@ namespace AVTrayController
                             L.T("settings.cameras.hint"), gy + 98);
             p.Height = gy + 8;
 
-            // ---------- Seite "Taskleiste & Kürzel" ----------
+            // ---------- Seite "Taskleiste": Symbole + Linksklick, Rechtsklick, Geräteauswahl, Symbolstil, Live-Punkt ----------
             p = pageIcons;
             p.Controls.Add(Header(L.T("settings.icons"), 16, 8));
             int y = 40;
@@ -3043,6 +3000,19 @@ namespace AVTrayController
 
             y += 16;
             Separator(p, y - 8);
+            p.Controls.Add(Header(L.T("settings.style"), 16, y));
+            var styles = new[] { TrayStyle.Panel, TrayStyle.Menu };
+            var style = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
+            style.SetItems(new[] { L.T("settings.style.panel"), L.T("settings.style.menu") }, Math.Max(0, Array.IndexOf(styles, TrayStyle.Current)));
+            p.Controls.Add(style);
+            p.Controls.Add(Header(L.T("settings.devices"), Col2, y));
+            var deviceMode = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
+            deviceMode.SetItems(new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") }, Settings.DeviceLists ? 0 : 1);
+            p.Controls.Add(deviceMode);
+            deviceMode.SelectedIndexChanged += (s, e) => Settings.DeviceLists = deviceMode.SelectedIndex == 0;
+            y += 80;
+
+            Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
             // Symbolstil: 0 = Windows (schlicht), 1 = farbig, 2 = farbig mit Glanz
             var iconStyle = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
@@ -3076,27 +3046,71 @@ namespace AVTrayController
             Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
             var live = new ToggleSwitch { Text = L.T("settings.live.text"), Checked = TrayIcons.LiveWarning, Location = new Point(16, y + 30), Width = W - 32 };
-            var liveMsg = new ToggleSwitch { Text = L.T("settings.live.messages"), Checked = TrayIcons.LiveMessages, Location = new Point(16, y + 62), Width = W - 32 };
             p.Controls.Add(live);
-            p.Controls.Add(liveMsg);
             live.CheckedChanged += (s, e) => { TrayIcons.LiveWarning = live.Checked; if (onIconsChanged != null) onIconsChanged(); };
-            liveMsg.CheckedChanged += (s, e) => TrayIcons.LiveMessages = liveMsg.Checked;
-            y = AddHint(p, L.T("settings.live.hint"), y + 98) + 16;
+            y = AddHint(p, L.T("settings.live.hint"), y + 66);
+            p.Height = y + 8;
 
-            Separator(p, y - 8);
-            p.Controls.Add(Header(L.T("settings.hotkey"), 16, y));
-            y += 32;
-            y = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), y);
-            p.Height = y;
+            // ---------- Seite "Meldungen": Statusmeldungen, Meldung bei Nutzungsbeginn, Ton bei Lautstärke ----------
+            p = pageMessages;
+            gy = 8;
+            p.Controls.Add(Header(L.T("settings.messages"), 16, gy));
+            var overlay = new ToggleSwitch { Text = L.T("settings.overlay"), Checked = Settings.ShowOverlay, Location = new Point(16, gy + 30), Width = W - 32 };
+            p.Controls.Add(overlay);
+            gy += 66;
+            p.Controls.Add(SubLabel(L.T("settings.overlay.position"), 16, gy));
+            p.Controls.Add(SubLabel(L.T("settings.overlay.size"), Col2, gy));
+            var position = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
+            position.SetItems(Array.ConvertAll(Settings.OverlayPositions, k => L.T("settings.overlay.pos." + k)),
+                Math.Max(0, Array.IndexOf(Settings.OverlayPositions, Settings.OverlayPosition)));
+            var overlaySize = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
+            overlaySize.SetItems(Array.ConvertAll(Settings.OverlaySizes, k => L.T("settings.overlay.size." + k)),
+                Math.Max(0, Array.IndexOf(Settings.OverlaySizes, Settings.OverlaySize)));
+            p.Controls.Add(position);
+            p.Controls.Add(overlaySize);
+            gy += 70;
+            p.Controls.Add(SubLabel(L.T("settings.overlay.duration"), 16, gy));
+            p.Controls.Add(SubLabel(L.T("settings.overlay.details"), Col2, gy));
+            var durations = new List<string>();
+            for (int i = 1; i <= 20; i++)
+                durations.Add(L.T("settings.overlay.seconds", (i * 0.5).ToString("0.0", CultureInfo.CurrentCulture)));
+            var duration = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
+            duration.SetItems(durations, Settings.OverlayDuration / 500 - 1);
+            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(Col2, gy + 26), Width = Col };
+            p.Controls.Add(duration);
+            p.Controls.Add(details);
+            gy += 66;
+            gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
+
+            Separator(p, gy - 8);
+            p.Controls.Add(Header(L.T("settings.messages.live"), 16, gy));
+            var liveMsg = new ToggleSwitch { Text = L.T("settings.live.messages"), Checked = TrayIcons.LiveMessages, Location = new Point(16, gy + 30), Width = W - 32 };
+            p.Controls.Add(liveMsg);
+            liveMsg.CheckedChanged += (s, e) => TrayIcons.LiveMessages = liveMsg.Checked;
+            gy += 80;
+
+            Separator(p, gy - 10);
+            p.Controls.Add(Header(L.T("settings.volumeSound"), 16, gy));
+            var volumeSound = new ModernDropDown { Location = new Point(16, gy + 28), Width = Col };
+            volumeSound.SetItems(new[] { L.T("settings.volumeSound.off"), L.T("settings.volumeSound.windows"), L.T("settings.volumeSound.pop") },
+                Math.Max(0, Array.IndexOf(Settings.VolumeSounds, Settings.VolumeSound)));
+            p.Controls.Add(volumeSound);
+            volumeSound.SelectedIndexChanged += (s, e) =>
+            {
+                Settings.VolumeSound = Settings.VolumeSounds[volumeSound.SelectedIndex];
+                VolumeFeedback.Play();   // gleich anhören
+            };
+            p.Height = gy + 28 + 32 + 16;
 
             // ---------- Schließen ----------
             // ---------- Seite "Sets" (so hoch wie die anderen Seiten) ----------
-            pageSets = new SetsPage(W, bold, runProfile, Math.Max(pageGeneral.Height, pageIcons.Height)) { Location = new Point(0, 64) };
+            int pagesH = Math.Max(Math.Max(pageGeneral.Height, pageIcons.Height), pageMessages.Height);
+            pageSets = new SetsPage(W, bold, runProfile, pagesH) { Location = new Point(0, 64) };
             Controls.Add(pageSets);
             // ungespeicherte Befehle eines Sets: beim Schließen nachfragen (Speichern / Verwerfen)
             FormClosing += (s, e) => pageSets.ResolvePending();
 
-            int pagesBottom = 64 + Math.Max(Math.Max(pageGeneral.Height, pageIcons.Height), pageSets.Height);
+            int pagesBottom = 64 + Math.Max(pagesH, pageSets.Height);
             var close = new ModernButton { Text = L.T("common.close"), Primary = true, Location = new Point(W - 16 - 98, pagesBottom + 8) };
             close.Click += (s, e) => Close();
             Controls.Add(close);
@@ -3110,7 +3124,8 @@ namespace AVTrayController
 
             tabGeneral.Click += (s, e) => ShowPage(0);
             tabIcons.Click += (s, e) => ShowPage(1);
-            tabSets.Click += (s, e) => ShowPage(2);
+            tabMessages.Click += (s, e) => ShowPage(2);
+            tabSets.Click += (s, e) => ShowPage(3);
             ShowPage(0);
 
             // ---------- Ereignisse ----------
@@ -3218,21 +3233,25 @@ namespace AVTrayController
 
         public void ShowPage(int i)
         {
+            // 0 Allgemein, 1 Taskleiste, 2 Meldungen, 3 Sets
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
-            pageSets.Visible = i == 2;
+            pageMessages.Visible = i == 2;
+            pageSets.Visible = i == 3;
             tabGeneral.Primary = i == 0;
             tabIcons.Primary = i == 1;
-            tabSets.Primary = i == 2;
+            tabMessages.Primary = i == 2;
+            tabSets.Primary = i == 3;
             tabGeneral.Invalidate();
             tabIcons.Invalidate();
+            tabMessages.Invalidate();
             tabSets.Invalidate();
         }
 
         // Reiter "Sets" zeigen und ein bestimmtes Set auswählen (null = zuletzt ausgeführtes)
         public void ShowSets(string select)
         {
-            ShowPage(2);
+            ShowPage(3);
             pageSets.SelectSet(select);
         }
 

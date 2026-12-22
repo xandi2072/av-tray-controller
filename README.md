@@ -62,28 +62,34 @@ Rechtsklick → **Einstellungen…**
 |---|---|
 | Sprache | automatisch (Windows-Sprache), Deutsch, English |
 | Darstellung | wie Windows, hell, dunkel |
-| Rechtsklick öffnet | Schnelleinstellungen-Panel oder kompaktes Menü |
-| Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü |
-| Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
 | Start | mit Windows starten |
-| Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
-| Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) |
+| Tastenkürzel | Befehle für Strg+Alt+M |
+| Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) · Anzeige, ob die App gerade mit Admin-Rechten läuft |
 
-**Taskleiste & Kürzel**
+**Taskleiste**
 
 | Option | Auswahl |
 |---|---|
 | Symbole in der Taskleiste | Kamera, Ton, Mikrofon einzeln ein/aus, Linksklick je Symbol belegen |
 | Anleitung zum Anordnen | Hinweisfenster „Symbole in die Taskleiste holen“ an/aus |
+| Rechtsklick öffnet | Schnelleinstellungen-Panel oder kompaktes Menü |
+| Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü |
 | Symbolstil | Windows (schlicht), farbig oder farbig mit Glanz |
-| Farbe | Windows-Akzentfarbe, Vorgaben (Türkis, Blau, Violett …) oder eigene Farbe – wird für helle/dunkle Taskleiste automatisch lesbar gehalten |
-| Live-Warnung | roter Punkt an/aus · Statusmeldung bei Nutzungsbeginn an/aus |
-| Tastenkürzel | Befehle für Strg+Alt+M |
+| Farbe | Windows-Akzentfarbe oder eigene Farbe (Farbraster bzw. „Weitere Farben…“) – wird für helle/dunkle Taskleiste automatisch lesbar gehalten |
+| Live-Warnung | roter Punkt, solange eine App Kamera oder Mikrofon benutzt |
+
+**Meldungen**
+
+| Option | Auswahl |
+|---|---|
+| Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
+| Kamera und Mikrofon | Statusmeldung, wenn eine App beginnt, Kamera oder Mikrofon zu benutzen |
+| Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 
 ## Sets und Befehlslisten
 
 Sets, Linksklick und Tastenkürzel führen jeweils eine **Liste von Befehlen** der Reihe nach aus. Die Reihenfolge der Befehle änderst du per Drag & Drop an den Griff-Punkten (oder mit **Alt+↑/↓**).
-Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Klicks und Tastenkürzel: **Einstellungen → Taskleiste & Kürzel**.
+Sets bearbeiten: **Einstellungen → Sets** – oben alle Sets (neu, umbenennen, löschen), darunter die Befehle des gewählten Sets mit **Speichern** und **Verwerfen**. Direkt dorthin führen **Bearbeiten…** bei den Sets im Panel und **Sets → Sets bearbeiten…** im kompakten Menü. Linksklick je Symbol: **Einstellungen → Taskleiste**, Tastenkürzel: **Einstellungen → Allgemein**.
 
 | Bereich | Befehle |
 |---|---|

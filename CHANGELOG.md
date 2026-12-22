@@ -38,6 +38,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Kamerasteuerung abschaltbar (beim ersten Start nur an, wenn das Benutzerkonto Admin-Rechte bekommen kann) – dann verschwinden alle Kamera-Optionen, Kamera-Befehle in Sets werden übersprungen
 
 ### Allgemein
+- Einstellungen in vier Reitern: Allgemein (Sprache, Darstellung, Start, Tastenkürzel, Kameras), Taskleiste (Symbole, Klicks, Rechtsklick, Geräteauswahl, Stil), Meldungen, Sets
 - Moderne Fenster im Windows-11-Stil, hell/dunkel wie Windows oder fest eingestellt, scharf bei hoher Skalierung; Auswahllisten klappen beim erneuten Klick wieder zu
 - Deutsch und Englisch über Sprachdateien (`lang/*.lang`), weitere Sprachen ohne Neubau möglich
 - Autostart, Installer (pro Benutzer, ohne Admin-Rechte), Fenster „Über AV Tray Controller“ mit Lizenz; kein doppelter Start beim Anmelden (Admin-Start ersetzt den normalen Autostart, Autostart-Starts beenden sich still, falls das Programm schon läuft)
