@@ -34,7 +34,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 ### Kameras
 - Kameras aus/an schaltet die Kamera-Geräte selbst (wirkt sofort, auch auf laufende Videos) und zusätzlich den Windows-Datenschutzschalter; „an“ stellt genau die vorher aktiven Kameras wieder her
 - Zwischen mehreren Kameras wechseln; Infrarot-Kameras (Windows Hello) bleiben unberührt
-- Option „Mit Admin-Rechten starten“ – Kamera-Befehle ohne UAC-Abfrage; abgelehnte Abfrage lässt alles unverändert
+- Option „Mit Admin-Rechten starten“ – Kamera-Befehle ohne UAC-Abfrage; abgelehnte Abfrage lässt alles unverändert; auch ein Start von Hand läuft dann automatisch mit Admin-Rechten (Neustart über die Aufgabe)
 - Kamerasteuerung abschaltbar (beim ersten Start nur an, wenn das Benutzerkonto Admin-Rechte bekommen kann) – dann verschwinden alle Kamera-Optionen, Kamera-Befehle in Sets werden übersprungen
 
 ### Allgemein

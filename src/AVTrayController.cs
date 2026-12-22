@@ -3844,7 +3844,7 @@ namespace AVTrayController
             int code = Elevation.RunLogged("schtasks /create /tn \"" + TaskName + "\" /xml \"" + file + "\" /f", out output);
             try { File.Delete(file); } catch (Exception) { }
             error = Describe(code, output);
-            if (code == 0) Settings.Put("AdminTask", "1");
+            if (code == 0) { Settings.Put("AdminTask", "1"); Settings.Put("AdminTaskPath", Application.ExecutablePath); }
             return code != Elevation.Declined && Exists();
         }
 
@@ -3863,6 +3863,18 @@ namespace AVTrayController
             if (output.Length > 0 && code != 0) return output;
             if (code == 0) return L.T("admin.notFound");   // angelegt, aber die Abfrage findet die Aufgabe nicht
             return L.T("admin.errorCode", code);
+        }
+
+        // Von Hand gestartet (ohne Admin-Rechte), obwohl der Admin-Start eingerichtet ist: still über die Aufgabe neu
+        // starten – sonst käme bei jedem Kamera-Befehl die UAC-Abfrage. Nur wenn die Aufgabe genau diese EXE startet
+        // (sonst liefe z. B. eine ältere Version). true = neue Instanz gestartet, diese beendet sich.
+        public static bool RelaunchViaTask()
+        {
+            if (Elevation.IsElevated) return false;
+            string path = Settings.Get("AdminTaskPath", null);
+            if (path == null || !string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!Exists()) return false;
+            return Elevation.RunQuiet("schtasks.exe", "/run /tn \"" + TaskName + "\"") == 0;
         }
 
         // Neue Instanz mit Admin-Rechten starten (über die Aufgabe, sonst per UAC-Abfrage); danach beendet sich der
@@ -7748,7 +7760,11 @@ namespace AVTrayController
                                         "AV Tray Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                PrepareTray(Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) >= 0);
+                bool autostart = Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) >= 0;
+                // Start von Hand bei eingerichtetem Admin-Start: über die Aufgabe mit Admin-Rechten neu starten.
+                // Die Aufgabe übergibt --autostart, daher keine Schleife; die neue Instanz wartet, bis diese beendet ist.
+                if (!autostart && AdminAutostart.RelaunchViaTask()) return;
+                PrepareTray(autostart);
                 Application.EnableVisualStyles();
                 Application.ThreadException += (s, e) => ShowError(e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
