@@ -1159,6 +1159,24 @@ namespace AVTrayController
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        // Popup wurde durch einen Klick auf dieses Element (bzw. den Bereich, der es geöffnet hat) geschlossen:
+        // der folgende Mausklick darf es nicht gleich wieder öffnen (gewohnt: nochmal draufklicken = zuklappen)
+        int closedByClickAt;
+
+        protected void NotePopupClosed(ToolStripDropDownClosedEventArgs e, Rectangle area)
+        {
+            closedByClickAt = e.CloseReason == ToolStripDropDownCloseReason.AppClicked && area.Contains(PointToClient(Cursor.Position))
+                ? Environment.TickCount | 1 : 0;
+        }
+
+        // im MouseDown abfragen; gilt nur für den Klick direkt nach dem Schließen
+        protected bool PopupJustClosedByClick()
+        {
+            bool r = closedByClickAt != 0 && unchecked(Environment.TickCount - closedByClickAt) < 400;
+            closedByClickAt = 0;
+            return r;
+        }
     }
 
     class ModernButton : ModernControl, IButtonControl
@@ -1252,7 +1270,7 @@ namespace AVTrayController
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left) { Focus(); ShowList(); }
+            if (e.Button == MouseButtons.Left) { Focus(); if (!PopupJustClosedByClick()) ShowList(); }
             base.OnMouseDown(e);
         }
 
@@ -1285,6 +1303,7 @@ namespace AVTrayController
             };
             popup.Closed += (s, e) =>
             {
+                NotePopupClosed(e, ClientRectangle);
                 DroppedDown = false;
                 Invalidate();
                 BeginInvoke((Action)(() => popup.Dispose()));
@@ -1499,7 +1518,7 @@ namespace AVTrayController
                 using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = start })
                     if (dlg.ShowDialog(FindForm()) == DialogResult.OK) { custom = Hex(dlg.Color); SetValue(custom); }
             };
-            popup.Closed += (s, e) => BeginInvoke((Action)(() => popup.Dispose()));
+            popup.Closed += (s, e) => { NotePopupClosed(e, TileRect(CustomIndex)); BeginInvoke((Action)(() => popup.Dispose())); };
             var r = TileRect(CustomIndex);
             popup.Show(this, new Point(Math.Max(0, r.Right - grid.Width), r.Bottom + Dpi.S(4)));
             grid.Focus();
@@ -1518,7 +1537,10 @@ namespace AVTrayController
         }
 
         protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
-        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Location)); } base.OnMouseClick(e); }
+        // Klick auf das eigene Feld bei offenem Farbraster: nur zuklappen
+        bool skipClick;
+        protected override void OnMouseDown(MouseEventArgs e) { skipClick = PopupJustClosedByClick(); base.OnMouseDown(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left && !skipClick) { Focus(); Choose(IndexAt(e.Location)); } base.OnMouseClick(e); }
 
         protected override bool IsInputKey(Keys k)
         {
