@@ -1709,6 +1709,55 @@ namespace AVTrayController
         }
     }
 
+    // Schriftmaße so, wie GDI sie rastert (für bündige Grundlinien verschiedener Schriftgrößen)
+    static class FontMetrics
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct TEXTMETRIC
+        {
+            public int tmHeight, tmAscent, tmDescent, tmInternalLeading, tmExternalLeading, tmAveCharWidth, tmMaxCharWidth,
+                       tmWeight, tmOverhang, tmDigitizedAspectX, tmDigitizedAspectY;
+            public char tmFirstChar, tmLastChar, tmDefaultChar, tmBreakChar;
+            public byte tmItalic, tmUnderlined, tmStruckOut, tmPitchAndFamily, tmCharSet;
+        }
+
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool GetTextMetrics(IntPtr hdc, out TEXTMETRIC tm);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+
+        static readonly Dictionary<string, int[]> cache = new Dictionary<string, int[]>();
+
+        public static int Ascent(Font f) { return Get(f)[0]; }
+        public static int Height(Font f) { return Get(f)[1]; }
+
+        static int[] Get(Font f)
+        {
+            string key = f.Name + "|" + f.SizeInPoints + "|" + (int)f.Style;
+            int[] v;
+            if (cache.TryGetValue(key, out v)) return v;
+            float px = f.SizeInPoints / 72f * 96f * Dpi.F, em = f.FontFamily.GetEmHeight(f.Style);
+            v = new[] { (int)Math.Round(f.FontFamily.GetCellAscent(f.Style) * px / em), (int)Math.Ceiling(f.FontFamily.GetLineSpacing(f.Style) * px / em) };
+            try
+            {
+                using (var g = Graphics.FromHwnd(IntPtr.Zero))
+                {
+                    IntPtr hdc = g.GetHdc(), hfont = f.ToHfont();
+                    try
+                    {
+                        IntPtr old = SelectObject(hdc, hfont);
+                        TEXTMETRIC tm;
+                        if (GetTextMetrics(hdc, out tm)) v = new[] { tm.tmAscent, tm.tmHeight };
+                        SelectObject(hdc, old);
+                    }
+                    finally { DeleteObject(hfont); g.ReleaseHdc(hdc); }
+                }
+            }
+            catch (Exception) { }
+            cache[key] = v;
+            return v;
+        }
+    }
+
     // Menü-Überschrift (fett, nicht anklickbar), optional mit grauem Zusatz wie "nicht gefunden"
     class HeaderMenuItem : ToolStripMenuItem
     {
@@ -4699,10 +4748,13 @@ namespace AVTrayController
                     var hi = e.Item as HeaderMenuItem;
                     if (hi != null && !string.IsNullOrEmpty(hi.Note))
                     {
-                        // grauer Zusatz direkt dahinter; normale Schrift ist etwas niedriger – gleiche Grundlinie über Nudge
+                        // grauer Zusatz direkt dahinter, auf derselben Grundlinie: Oberkante der fetten Zeile (wie GDI sie
+                        // senkrecht mittig setzt) + Ascent fett − Ascent normal; dann oben bündig zeichnen
                         int w = TextRenderer.MeasureText(e.Graphics, e.Text, f, full.Size, flags | TextFormatFlags.NoPadding).Width;
-                        var r2 = new Rectangle(full.X + w + Dpi.S(6), full.Y - TextNudge(f) + TextNudge(e.TextFont), Math.Max(0, full.Width - w - Dpi.S(6)), full.Height);
-                        TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled, flags | TextFormatFlags.NoPadding);
+                        int top = full.Y + (full.Height - FontMetrics.Height(f)) / 2 + FontMetrics.Ascent(f) - FontMetrics.Ascent(e.TextFont);
+                        var r2 = new Rectangle(full.X + w + Dpi.S(6), top, Math.Max(0, full.Width - w - Dpi.S(6)), FontMetrics.Height(e.TextFont));
+                        TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled,
+                            (flags & ~TextFormatFlags.VerticalCenter) | TextFormatFlags.Top | TextFormatFlags.NoPadding);
                     }
                 }
                 return;
@@ -5359,13 +5411,14 @@ namespace AVTrayController
             Invalidate();
         }
 
-        // Überschrift mit grauem "nicht gefunden" daneben (gemeinsame Grundlinie: beide Unterkanten bündig)
+        // Überschrift mit grauem "nicht gefunden" daneben – auf derselben Grundlinie. Beide Labels zeichnen ab ihrer
+        // Oberkante, die Grundlinie liegt also Oberkante + Ascent (aus GDI, wie es tatsächlich gerastert wird).
+        // (Unterkanten bündig war 1 px zu tief: Ascent und Zeilenhöhe runden unterschiedlich.)
         int NoneLine(Label lbl, Label none, int pad, int y)
         {
             lbl.Location = new Point(pad, y);
-            int h = lbl.PreferredHeight;
-            none.Location = new Point(pad + lbl.PreferredWidth + Dpi.S(4), y + h - none.PreferredHeight);
-            return y + h + Dpi.S(8);
+            none.Location = new Point(pad + lbl.PreferredWidth + Dpi.S(4), y + FontMetrics.Ascent(lbl.Font) - FontMetrics.Ascent(none.Font));
+            return y + lbl.PreferredHeight + Dpi.S(8);
         }
 
         int Section(Label lbl, Control dd, ModernSlider sl, Label pct, int pad, int cw, int y)
