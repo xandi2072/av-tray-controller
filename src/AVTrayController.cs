@@ -1762,6 +1762,7 @@ namespace AVTrayController
     class HeaderMenuItem : ToolStripMenuItem
     {
         public string Note;
+        public bool Bold = true;   // false: normale Zeile (z. B. "Mikrofon  nicht gefunden" statt Untermenü)
 
         public HeaderMenuItem(string text, string note) : base(text)
         {
@@ -4784,7 +4785,7 @@ namespace AVTrayController
             {
                 // fett und in voller Textfarbe, damit sich die Überschrift klar von den Geräten darunter abhebt
                 var hi = e.Item as HeaderMenuItem;
-                using (var f = new Font(e.TextFont, FontStyle.Bold))
+                using (var f = new Font(e.TextFont, hi != null && !hi.Bold ? FontStyle.Regular : FontStyle.Bold))
                 {
                     full.Offset(0, TextNudge(f));
                     // WinForms ruft das zweimal auf: für den Text und für die (leere) Tastenkürzel-Spalte rechts.
@@ -7598,12 +7599,20 @@ namespace AVTrayController
             };
             if (!Settings.DeviceListsMenu)
             {
-                // zum Aufklappen: je ein Untermenü für Wiedergabegerät und Mikrofon
+                // zum Aufklappen: je ein Untermenü für Wiedergabegerät und Mikrofon (Kamera: festes Untermenü camMenu);
+                // ohne Gerät statt Untermenü eine Zeile mit "nicht gefunden"
+                if (Settings.CameraControl && Cameras.Cached().Count == 0)
+                {
+                    camMenu.Visible = false;
+                    deviceItems.Add(new HeaderMenuItem(Esc(L.T("menu.camera")), L.T("qp.notFound")) { Bold = false });
+                }
                 foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
                 {
                     var f = flow;
+                    string title = Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic"));
+                    if (Audio.List(flow).Count == 0) { deviceItems.Add(new HeaderMenuItem(title, L.T("qp.notFound")) { Bold = false }); continue; }
                     var sub = MakeSubmenu(m => FillDeviceSubmenu(m, f));
-                    sub.Text = Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic"));
+                    sub.Text = title;
                     deviceItems.Add(sub);
                 }
                 deviceItems.Add(new ToolStripSeparator());
