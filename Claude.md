@@ -62,6 +62,6 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
 - Release 1.0.0: Andi testet noch auf dem Laptop (150 % Skalierung); danach CHANGELOG-Datum setzen, Tag `v1.0.0` pushen
 - Kompaktes Menü ist noch das Windows-Menü (`ContextMenuStrip` mit eigenem Renderer) – eigenes gezeichnetes Menü wäre schöner
 - Installer und EXE sind nicht signiert (SmartScreen-Warnung)
-- Admin-Autostart: mit Admin-Rechten angelegte Aufgabe war ohne Admin-Rechte nicht per `schtasks /query` abfragbar → Aufgabe bekommt per `<SecurityDescriptor>` Leserecht (nur Lesen!) für den Benutzer; Fallback TaskCache-Registry bzw. Merker `AdminTask`. Auf Andis Laptop noch zu bestätigen (22.12.2026)
+- Admin-Autostart: mit Admin-Rechten angelegte Aufgabe war ohne Admin-Rechte nicht per `schtasks /query` abfragbar → Aufgabe bekommt per `<SecurityDescriptor>` Lese- und Startrecht (FRFX, kein Schreibrecht!) für den Benutzer; Neustart per `schtasks /run`, sonst UAC; neue Instanz mit `--autostart` wartet bis 8 s auf den Mutex; Fallback TaskCache-Registry bzw. Merker `AdminTask`. Auf Andis Laptop noch zu bestätigen (22.12.2026)
 - Schrägstrich beim Kamera-aus-Symbol ist selbst gezeichnet (kein Glyph in der Symbolschrift)
 - Programmsymbol: silberne Kachel, schwarze AV-Ligatur (Andi: kein Blau-Lila); Tray-Symbole bewusst schlicht im Windows-Stil

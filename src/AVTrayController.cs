@@ -3726,9 +3726,9 @@ namespace AVTrayController
         {
             string user, sid;
             using (var id = WindowsIdentity.GetCurrent()) { user = id.Name; sid = id.User.Value; }
-            // Sicherheit der Aufgabe: Admins/System voll, der Benutzer darf sie nur lesen (zum Abfragen) –
-            // nicht ändern, sonst könnte jedes Programm ohne Admin-Rechte den Befehl austauschen
-            string sddl = "D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;FR;;;" + sid + ")";
+            // Sicherheit der Aufgabe: Admins/System voll, der Benutzer darf sie lesen (Abfragen) und starten (Neustart mit
+            // Admin-Rechten) – nicht ändern, sonst könnte jedes Programm ohne Admin-Rechte den Befehl austauschen
+            string sddl = "D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;FRFX;;;" + sid + ")";
             string xml =
                 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
                 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
@@ -3737,7 +3737,7 @@ namespace AVTrayController
                 "  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + SecurityElement.Escape(user) + "</UserId></LogonTrigger></Triggers>\r\n" +
                 "  <Principals><Principal id=\"Author\"><UserId>" + SecurityElement.Escape(user) + "</UserId>" +
                 "<LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
-                "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>" +
+                "  <Settings><MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>" +
                 "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>" +
                 "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>\r\n" +
                 "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(Application.ExecutablePath) + "</Command>" +
@@ -3770,13 +3770,17 @@ namespace AVTrayController
             return L.T("admin.errorCode", code);
         }
 
-        // Aktuelle Instanz beenden und über die Aufgabe mit Admin-Rechten neu starten
-        public static void RestartElevated()
+        // Neue Instanz mit Admin-Rechten starten (über die Aufgabe, sonst per UAC-Abfrage); danach beendet sich der
+        // Aufrufer – die neue Instanz wartet beim Start, bis die alte weg ist. false = nichts gestartet
+        public static bool RestartElevated()
         {
-            var psi = new ProcessStartInfo("cmd.exe",
-                "/c timeout /t 2 /nobreak >nul & schtasks /run /tn \"" + TaskName + "\"")
-            { UseShellExecute = false, CreateNoWindow = true };
-            try { Process.Start(psi); } catch (Exception) { }
+            if (Elevation.RunQuiet("schtasks.exe", "/run /tn \"" + TaskName + "\"") == 0) return true;
+            try
+            {
+                Process.Start(new ProcessStartInfo(Application.ExecutablePath, Program.AutostartArg) { Verb = "runas", UseShellExecute = true });
+                return true;
+            }
+            catch (Exception) { return false; }   // UAC abgelehnt
         }
     }
 
@@ -6980,8 +6984,7 @@ namespace AVTrayController
             if (!Elevation.IsElevated && Dialogs.Ask(null, AppName,
                     L.T("admin.created"), L.T("admin.restart"), L.T("admin.later")))
             {
-                AdminAutostart.RestartElevated();
-                Quit();
+                if (AdminAutostart.RestartElevated()) Quit();
             }
         }
 
@@ -7548,6 +7551,12 @@ namespace AVTrayController
             catch (UnauthorizedAccessException) { mutex = null; isNew = false; }   // läuft bereits mit Admin-Rechten
             using (mutex)
             {
+                // Neustart mit Admin-Rechten: kurz warten, bis die alte Instanz beendet ist
+                if (!isNew && mutex != null && Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) >= 0)
+                {
+                    try { isNew = mutex.WaitOne(8000); }
+                    catch (AbandonedMutexException) { isNew = true; }
+                }
                 if (!isNew)
                 {
                     // beim Anmelden (Autostart, Aufgabenplanung) still beenden – Hinweis nur beim Start von Hand
