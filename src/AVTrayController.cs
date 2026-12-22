@@ -4776,6 +4776,7 @@ namespace AVTrayController
             var mi = e.Item as ToolStripMenuItem;
             if (mi != null && SwitchTag.Equals(mi.Tag) && e.Text == mi.ShortcutKeyDisplayString)
             {
+                rightGap = e.Item.Width - full.Right;   // für die Pfeile: bündig mit dem rechten Ende der Schalter
                 DrawSwitch(e.Graphics, full, mi.Checked, mi.Selected);
                 return;
             }
@@ -4861,11 +4862,17 @@ namespace AVTrayController
         }
 
         // Untermenü-Pfeil als feiner Winkel, passend zur Skalierung
+        // Abstand vom rechten Rand der Zeile bis zur Schalter-Spalte (beim Zeichnen der Schalter gemessen); -1 = unbekannt
+        int rightGap = -1;
+
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
             // Nicht e.ArrowRectangle verwenden: WinForms legt es bei hoher Skalierung direkt an den Rand.
-            // Stattdessen fester Abstand zum rechten Rand – bündig mit dem rechten Ende der Schalter.
-            float u = Dpi.F, cy = e.Item.Height / 2f, cx = e.Item.Width - 20 * u;
+            // Spitze bündig mit dem rechten Ende der Schalter (Schalter enden 2 px vor ihrer Spalte). Der Abstand hängt
+            // von Menübreite und Skalierung ab – daher gemessen; fester Wert nur, solange noch kein Schalter gezeichnet wurde
+            // (gemessen 100 %: fester Wert lag 11 px rechts der Schalter).
+            float u = Dpi.F, cy = e.Item.Height / 2f;
+            float cx = rightGap >= 0 ? e.Item.Width - rightGap - 2 * u - 2 * u : e.Item.Width - 20 * u;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var p = new Pen(e.Item.Enabled ? Fore : Disabled, 1.3f * u))
                 e.Graphics.DrawLines(p, new[] { new PointF(cx - 2 * u, cy - 4 * u), new PointF(cx + 2 * u, cy), new PointF(cx - 2 * u, cy + 4 * u) });
