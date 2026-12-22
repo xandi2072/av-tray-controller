@@ -6733,6 +6733,7 @@ namespace AVTrayController
         public Glyph Icon;
         public bool Active = true;
         public List<OverlayLine> Details;   // ausführliche Anzeige: einzelne Schritte (z. B. eines Sets)
+        public string DetailTitle;          // Überschrift bei ausführlicher Anzeige (sonst Text) – ohne die Einzelheiten zu wiederholen
         public Note(string text, Color color, bool warn) : this(text, color, warn, warn ? Glyph.Warning : Glyph.Check, true) { }
         public Note(string text, Color color, bool warn, Glyph icon, bool active)
         {
@@ -7371,6 +7372,7 @@ namespace AVTrayController
         {
             wantMuted = mute;
             Audio.SetMicMuteAll(mute);
+            if (Audio.List(EDataFlow.eCapture).Count == 0) return new Note(NoDeviceNote(EDataFlow.eCapture), Color.Gray, false, Glyph.Mic, false);
             return new Note(L.T(mute ? "note.micsMuted" : "note.micsOn"), mute ? Red : Green, false, Glyph.Mic, !mute);
         }
 
@@ -7378,11 +7380,13 @@ namespace AVTrayController
         {
             wantSoundMuted = mute;
             Audio.SetMuteAll(EDataFlow.eRender, mute);
+            if (Audio.List(EDataFlow.eRender).Count == 0) return new Note(NoDeviceNote(EDataFlow.eRender), Color.Gray, false, Glyph.Speaker, false);
             return new Note(L.T(mute ? "note.soundMuted" : "note.soundOn"), mute ? Red : Green, false, Glyph.Speaker, !mute);
         }
 
         Note SetCams(bool on)
         {
+            if (Cameras.List().Count == 0) return new Note(L.T("note.camNone"), Color.Gray, false, Glyph.Camera, false);
             string warn = Camera.Set(on);
             if (warn != null) return new Note(warn, Orange, true);
             return new Note(L.T(on ? "note.camsOn" : "note.camsOff"), on ? Green : Red, false, Glyph.Camera, on);
@@ -7469,6 +7473,8 @@ namespace AVTrayController
                 ? new Note(L.T("note.set", p.Name), Blue, false, Glyph.Set, true)
                 : new Note(L.T("note.setWarn", p.Name, string.Join(", ", warnings.ConvertAll(n => n.Text).ToArray())), Orange, true);
             note.Details = DetailLines(sub);
+            // ausführlich stehen die Hinweise schon in den Zeilen darunter – Überschrift kurz halten
+            if (warnings.Count > 0) note.DetailTitle = L.T("note.setWarnShort", p.Name);
             return note;
         }
 
@@ -7503,6 +7509,7 @@ namespace AVTrayController
             {
                 text = notes[0].Text; color = notes[0].Color; icon = notes[0].Icon; active = notes[0].Active;
                 if (detailed) details = notes[0].Details;
+                if (details != null && notes[0].DetailTitle != null) text = notes[0].DetailTitle;
             }
             else
             {
