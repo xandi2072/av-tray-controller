@@ -1092,6 +1092,24 @@ namespace AVTrayController
             DoubleBuffered = true;
             SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             FormClosed += (s, e) => SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+            // Programmsymbol in der Titelleiste: ohne Symbol (FixedDialog) klebte der Titel direkt am linken Rand
+            Icon = TitleIcon;
+        }
+
+        static Icon titleIcon;
+        static Icon TitleIcon
+        {
+            get
+            {
+                if (titleIcon == null)
+                    try
+                    {
+                        using (var bmp = AboutForm.LoadLogo(Dpi.S(16)))
+                            titleIcon = Icon.FromHandle(IconRenderer.CreateAlphaIcon(bmp));
+                    }
+                    catch (Exception) { }
+                return titleIcon;
+            }
         }
 
         void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -2144,7 +2162,7 @@ namespace AVTrayController
             return new ModernForm
             {
                 Text = title,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
+                FormBorderStyle = FormBorderStyle.FixedSingle,
                 MinimizeBox = false,
                 MaximizeBox = false,
                 StartPosition = FormStartPosition.CenterScreen
@@ -2761,7 +2779,7 @@ namespace AVTrayController
         CommandListDialog(string title, List<Command> cmds)
         {
             Text = title;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -2852,7 +2870,7 @@ namespace AVTrayController
                             Action previewOverlay, Action<Profile> runProfile)
         {
             Text = L.T("settings.title");
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -5920,7 +5938,7 @@ namespace AVTrayController
         [DllImport("gdi32.dll")] static extern IntPtr CreateBitmap(int width, int height, uint planes, uint bitCount, byte[] bits);
         [DllImport("user32.dll")] static extern IntPtr CreateIconIndirect(ref ICONINFO info);
 
-        static IntPtr CreateAlphaIcon(Bitmap bmp)
+        public static IntPtr CreateAlphaIcon(Bitmap bmp)
         {
             int w = bmp.Width, h = bmp.Height;
             var bmi = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };   // von oben nach unten
@@ -6619,7 +6637,7 @@ namespace AVTrayController
         // Programmsymbol in passender Größe (aus der eingebauten app.ico, sonst aus der EXE).
         // Die ICO enthält PNG-Bilder: das kleinste, das mindestens so groß ist, wird hochwertig verkleinert
         // (vorher: nächstliegende Größe mit einfacher Skalierung – sichtbar unscharf).
-        static Bitmap LoadLogo(int size)
+        public static Bitmap LoadLogo(int size)
         {
             try
             {
