@@ -7570,6 +7570,20 @@ namespace AVTrayController
         // Kennzeichen für Starts aus Autostart bzw. Aufgabenplanung
         public const string AutostartArg = "--autostart";
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+        [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilter(uint msg, uint flag);
+
+        // Beim Anmelden startet die Aufgabe (Admin-Rechte) oft, bevor die Taskleiste da ist. Dann gingen die Symbole
+        // verloren: Explorer meldet "TaskbarCreated", doch ein Programm mit Admin-Rechten bekommt diese Nachricht
+        // von Explorer (ohne Admin-Rechte) nur, wenn es sie ausdrücklich zulässt. Zusätzlich auf die Taskleiste warten.
+        static void PrepareTray(bool autostart)
+        {
+            try { ChangeWindowMessageFilter(RegisterWindowMessage("TaskbarCreated"), 1 /* MSGFLT_ADD */); } catch (Exception) { }
+            if (!autostart) return;
+            for (int i = 0; i < 120 && FindWindow("Shell_TrayWnd", null) == IntPtr.Zero; i++) Thread.Sleep(500);
+        }
+
         static void ShowError(Exception ex)
         {
             MessageBox.Show(L.T("app.error", ex == null ? "?" : ex.ToString()),
@@ -7602,6 +7616,7 @@ namespace AVTrayController
                                         "AV Tray Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                PrepareTray(Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) >= 0);
                 Application.EnableVisualStyles();
                 Application.ThreadException += (s, e) => ShowError(e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
