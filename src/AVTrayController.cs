@@ -2972,7 +2972,9 @@ namespace AVTrayController
             var admin = new ToggleSwitch { Text = L.T("menu.adminStart"), Checked = adminEnabled(), Location = new Point(16, gy + 62), Width = W - 32 };
             p.Controls.Add(camControl);
             p.Controls.Add(admin);
-            gy = AddHint(p, L.T("settings.cameras.hint"), gy + 98);
+            // Zeigt, ob diese Instanz gerade mit Admin-Rechten läuft (nur dann Kamera-Befehle ohne UAC-Abfrage)
+            gy = AddHint(p, L.T(Elevation.IsElevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") + "\n" +
+                            L.T("settings.cameras.hint"), gy + 98);
             p.Height = gy + 8;
 
             // ---------- Seite "Symbole & Klicks" ----------
