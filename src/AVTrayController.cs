@@ -3705,20 +3705,35 @@ namespace AVTrayController
     {
         public const string TaskName = "AV Tray Controller";
 
+        const string TreeKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\";
+
+        // Eine mit Admin-Rechten angelegte Aufgabe ist ohne Admin-Rechte oft nicht abfragbar ("schtasks /query" schlägt fehl,
+        // obwohl sie existiert). Neue Aufgaben bekommen deshalb Leserechte für den Benutzer; für ältere bzw. falls das nicht
+        // greift: Aufgaben-Cache in der Registry, zuletzt der eigene Merker vom Anlegen.
         public static bool Exists()
         {
-            return Elevation.RunQuiet("schtasks.exe", "/query /tn \"" + TaskName + "\"") == 0;
+            if (Elevation.RunQuiet("schtasks.exe", "/query /tn \"" + TaskName + "\"") == 0) return true;
+            try
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(TreeKey + TaskName)) return k != null;
+            }
+            catch (Exception) { }
+            return Settings.Get("AdminTask", "0") == "1";
         }
 
         // error: null = UAC abgelehnt, sonst Fehlertext (bei Erfolg ohne Bedeutung)
         public static bool Create(out string error)
         {
-            string user;
-            using (var id = WindowsIdentity.GetCurrent()) user = id.Name;
+            string user, sid;
+            using (var id = WindowsIdentity.GetCurrent()) { user = id.Name; sid = id.User.Value; }
+            // Sicherheit der Aufgabe: Admins/System voll, der Benutzer darf sie nur lesen (zum Abfragen) –
+            // nicht ändern, sonst könnte jedes Programm ohne Admin-Rechte den Befehl austauschen
+            string sddl = "D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;FR;;;" + sid + ")";
             string xml =
                 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
                 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-                "  <RegistrationInfo><Description>AV Tray Controller beim Anmelden mit Admin-Rechten starten</Description></RegistrationInfo>\r\n" +
+                "  <RegistrationInfo><SecurityDescriptor>" + sddl + "</SecurityDescriptor>" +
+                "<Description>AV Tray Controller beim Anmelden mit Admin-Rechten starten</Description></RegistrationInfo>\r\n" +
                 "  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + SecurityElement.Escape(user) + "</UserId></LogonTrigger></Triggers>\r\n" +
                 "  <Principals><Principal id=\"Author\"><UserId>" + SecurityElement.Escape(user) + "</UserId>" +
                 "<LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
@@ -3734,6 +3749,7 @@ namespace AVTrayController
             int code = Elevation.RunLogged("schtasks /create /tn \"" + TaskName + "\" /xml \"" + file + "\" /f", out output);
             try { File.Delete(file); } catch (Exception) { }
             error = Describe(code, output);
+            if (code == 0) Settings.Put("AdminTask", "1");
             return code != Elevation.Declined && Exists();
         }
 
@@ -3742,6 +3758,7 @@ namespace AVTrayController
             string output;
             int code = Elevation.RunLogged("schtasks /delete /tn \"" + TaskName + "\" /f", out output);
             error = Describe(code, output);
+            if (code == 0) Settings.Put("AdminTask", "0");
             return code != Elevation.Declined && !Exists();
         }
 
