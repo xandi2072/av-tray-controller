@@ -7415,6 +7415,8 @@ namespace AVTrayController
             }
             foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
             {
+                // Trennstrich über "Wiedergabegerät" (nur wenn Kameras davor stehen) und über "Mikrofon"
+                if (deviceItems.Count > 0) deviceItems.Add(new ToolStripSeparator());
                 var header = new ToolStripMenuItem(Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic")))
                 {
                     Enabled = false, Tag = ModernRenderer.HeaderTag
