@@ -4429,7 +4429,9 @@ namespace AVTrayController
             pos = new NPoint { X = x, Y = y };
             }
 
-            start = DateTime.Now;
+            // Meldung schon sichtbar (z. B. Sets kurz nacheinander): neuen Inhalt direkt voll zeigen und NICHT erneut
+            // einblenden – sonst sprang sie erst auf voll und fiel im nächsten Schritt auf unsichtbar zurück (Flackern)
+            start = shown ? DateTime.Now.AddMilliseconds(-150) : DateTime.Now;
             Apply(shown ? (byte)255 : (byte)0);
             if (!shown) { ShowWindow(Handle, 4 /* SW_SHOWNOACTIVATE */); shown = true; }
             // bei jeder Meldung ganz nach vorne – auch vor andere "immer oben"-Fenster (Panel, Teams …),
