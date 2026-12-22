@@ -4794,7 +4794,7 @@ namespace AVTrayController
                     if (hi == null || string.IsNullOrEmpty(hi.Note)) return;
                     // gleiche Grundlinie: Oberkante der fetten Zeile (wie GDI sie senkrecht mittig setzt) + Ascent fett − Ascent normal
                     int top = full.Y + (full.Height - FontMetrics.Height(f)) / 2 + FontMetrics.Ascent(f) - FontMetrics.Ascent(e.TextFont);
-                    int right = full.Right - Dpi.S(4);   // etwas links von der Schalter-Kante (Schalter endet bei Right − 2)
+                    int right = full.Right - Dpi.S(2);   // gemessen: endete 4 px links der Schalter-Kante – jetzt 2 px
                     var r2 = new Rectangle(full.X - Dpi.S(200), top, right - (full.X - Dpi.S(200)), FontMetrics.Height(e.TextFont));
                     TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled,
                         (flags & ~(TextFormatFlags.VerticalCenter | TextFormatFlags.Left)) | TextFormatFlags.Top | TextFormatFlags.Right | TextFormatFlags.NoPadding);
@@ -5413,22 +5413,26 @@ namespace AVTrayController
             slMic.Visible = pctMic.Visible = !noMic;
             if (noCam) lstCam.Visible = ddCam.Visible = false;
             noneCam.Visible = cam && noCam; nonePlayback.Visible = noPlayback; noneMic.Visible = noMic;
-            if (cam)
+            // leere Gruppen ("… nicht gefunden") zusammen oben, danach die Gruppen mit Geräten (je Reihenfolge Kamera, Ton, Mikro)
+            if (cam && noCam) y = NoneLine(lblCam, noneCam, pad, cw, y);
+            if (noPlayback) y = NoneLine(lblPlayback, nonePlayback, pad, cw, y);
+            if (noMic) y = NoneLine(lblMic, noneMic, pad, cw, y);
+            bool first = true;
+            if (cam && !noCam)
             {
-                if (noCam) y = NoneLine(lblCam, noneCam, pad, cw, y);
-                else
-                {
-                    lblCam.Location = new Point(pad, y);
-                    y += lblCam.PreferredHeight + Dpi.S(4);
-                    int ch = lists ? lstCam.PreferredRowsHeight : Dpi.S(32);
-                    (lists ? (Control)lstCam : ddCam).SetBounds(pad, y, cw, ch);
-                    y += ch + Dpi.S(6);
-                }
+                lblCam.Location = new Point(pad, y);
+                y += lblCam.PreferredHeight + Dpi.S(4);
+                int ch = lists ? lstCam.PreferredRowsHeight : Dpi.S(32);
+                (lists ? (Control)lstCam : ddCam).SetBounds(pad, y, cw, ch);
+                y += ch + Dpi.S(6);
+                first = false;
             }
-            y = noPlayback ? NoneLine(lblPlayback, nonePlayback, pad, cw, y)
-                           : Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
-            y = noMic ? NoneLine(lblMic, noneMic, pad, cw, y + Dpi.S(6))
-                      : Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, y + Dpi.S(6));
+            if (!noPlayback)
+            {
+                y = Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
+                first = false;
+            }
+            if (!noMic) y = Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, first ? y : y + Dpi.S(6));
 
             y += Dpi.S(14); separators.Add(y); y += Dpi.S(12);
             lblSets.Location = new Point(pad, y);
@@ -5453,7 +5457,11 @@ namespace AVTrayController
         int NoneLine(Label lbl, Label none, int pad, int cw, int y)
         {
             lbl.Location = new Point(pad, y);
-            none.Location = new Point(pad + cw - none.PreferredWidth, y + FontMetrics.Ascent(lbl.Font) - FontMetrics.Ascent(none.Font));
+            // feste Breite + rechtsbündig wie die Prozentangabe (AutoSize-Breite enthielt Innenabstand: endete 4 px zu früh)
+            none.AutoSize = false;
+            none.TextAlign = ContentAlignment.TopRight;
+            int nw = Math.Max(none.PreferredWidth, cw / 2);
+            none.SetBounds(pad + cw - nw, y + FontMetrics.Ascent(lbl.Font) - FontMetrics.Ascent(none.Font), nw, none.PreferredHeight);
             return y + lbl.PreferredHeight + Dpi.S(8);
         }
 
@@ -7580,28 +7588,41 @@ namespace AVTrayController
                 menu.ResumeLayout();
                 return;
             }
-            // Kameras als Liste (wie Wiedergabe und Mikrofon)
+            // Gruppen Kamera, Wiedergabe, Mikrofon als Liste. Leere Gruppen ("… nicht gefunden") stehen zusammen oben
+            // als ein Block, danach die Gruppen mit Geräten, jeweils mit Trennstrich dazwischen
+            var empty = new List<ToolStripItem>();
+            var groups = new List<List<ToolStripItem>>();
             if (Settings.CameraControl)
             {
-                bool none = Cameras.Cached().Count == 0;
-                deviceItems.Add(new HeaderMenuItem(Esc(L.T("menu.camera")), none ? L.T("qp.notFound") : null));
-                if (!none) deviceItems.AddRange(CameraChoiceItems());
+                if (Cameras.Cached().Count == 0) empty.Add(new HeaderMenuItem(Esc(L.T("menu.camera")), L.T("qp.notFound")));
+                else
+                {
+                    var g = new List<ToolStripItem> { new HeaderMenuItem(Esc(L.T("menu.camera")), null) };
+                    g.AddRange(CameraChoiceItems());
+                    groups.Add(g);
+                }
             }
             foreach (var flow in new[] { EDataFlow.eRender, EDataFlow.eCapture })
             {
-                // Trennstrich über "Wiedergabegerät" (nur wenn Kameras davor stehen) und über "Mikrofon"
-                if (deviceItems.Count > 0) deviceItems.Add(new ToolStripSeparator());
                 var devices = Audio.List(flow);
-                deviceItems.Add(new HeaderMenuItem(Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic")),
-                    devices.Count == 0 ? L.T("qp.notFound") : null));
+                string title = Esc(L.T(flow == EDataFlow.eRender ? "menu.playback" : "menu.mic"));
+                if (devices.Count == 0) { empty.Add(new HeaderMenuItem(title, L.T("qp.notFound"))); continue; }
+                var g = new List<ToolStripItem> { new HeaderMenuItem(title, null) };
                 string type = flow == EDataFlow.eRender ? Commands.PlaybackUse : Commands.MicUse;
                 foreach (var d in devices)
                 {
                     var dev = d;
                     var item = new ToolStripMenuItem(Esc(d.Name)) { Checked = d.IsDefault, Tag = ModernRenderer.ChoiceTag };
                     item.Click += (s, e) => RunTop(new List<Command> { new Command(type, dev.Id, dev.Name) });
-                    deviceItems.Add(item);
+                    g.Add(item);
                 }
+                groups.Add(g);
+            }
+            if (empty.Count > 0) groups.Insert(0, empty);
+            foreach (var grp in groups)
+            {
+                if (deviceItems.Count > 0) deviceItems.Add(new ToolStripSeparator());
+                deviceItems.AddRange(grp);
             }
             deviceItems.Add(new ToolStripSeparator());
             for (int i = 0; i < deviceItems.Count; i++) menu.Items.Insert(at + i, deviceItems[i]);
