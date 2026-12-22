@@ -1769,15 +1769,6 @@ namespace AVTrayController
             Enabled = false;
             Tag = ModernRenderer.HeaderTag;
         }
-
-        // Breite inkl. Zusatz, damit das Menü breit genug wird
-        public override Size GetPreferredSize(Size constrainingSize)
-        {
-            var sz = base.GetPreferredSize(constrainingSize);
-            if (!string.IsNullOrEmpty(Note))
-                sz.Width += TextRenderer.MeasureText(Note, Font).Width + Dpi.S(6);
-            return sz;
-        }
     }
 
     // Offene Auswahlliste (ohne Aufklappen): eine Zeile pro Eintrag, gewählter Eintrag hinterlegt mit Akzentstrich
@@ -4792,21 +4783,21 @@ namespace AVTrayController
             if (HeaderTag.Equals(e.Item.Tag))
             {
                 // fett und in voller Textfarbe, damit sich die Überschrift klar von den Geräten darunter abhebt
+                var hi = e.Item as HeaderMenuItem;
                 using (var f = new Font(e.TextFont, FontStyle.Bold))
                 {
                     full.Offset(0, TextNudge(f));
-                    TextRenderer.DrawText(e.Graphics, e.Text, f, full, Fore, flags);
-                    var hi = e.Item as HeaderMenuItem;
-                    if (hi != null && !string.IsNullOrEmpty(hi.Note))
-                    {
-                        // grauer Zusatz direkt dahinter, auf derselben Grundlinie: Oberkante der fetten Zeile (wie GDI sie
-                        // senkrecht mittig setzt) + Ascent fett − Ascent normal; dann oben bündig zeichnen
-                        int w = TextRenderer.MeasureText(e.Graphics, e.Text, f, full.Size, flags | TextFormatFlags.NoPadding).Width;
-                        int top = full.Y + (full.Height - FontMetrics.Height(f)) / 2 + FontMetrics.Ascent(f) - FontMetrics.Ascent(e.TextFont);
-                        var r2 = new Rectangle(full.X + w + Dpi.S(6), top, Math.Max(0, full.Width - w - Dpi.S(6)), FontMetrics.Height(e.TextFont));
-                        TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled,
-                            (flags & ~TextFormatFlags.VerticalCenter) | TextFormatFlags.Top | TextFormatFlags.NoPadding);
-                    }
+                    // WinForms ruft das zweimal auf: für den Text und für die (leere) Tastenkürzel-Spalte rechts.
+                    // Überschrift im ersten Aufruf, grauer Zusatz im zweiten – rechtsbündig wie die Schalter.
+                    bool main = mi == null || e.Text == mi.Text;
+                    if (main) { TextRenderer.DrawText(e.Graphics, e.Text, f, full, Fore, flags); return; }
+                    if (hi == null || string.IsNullOrEmpty(hi.Note)) return;
+                    // gleiche Grundlinie: Oberkante der fetten Zeile (wie GDI sie senkrecht mittig setzt) + Ascent fett − Ascent normal
+                    int top = full.Y + (full.Height - FontMetrics.Height(f)) / 2 + FontMetrics.Ascent(f) - FontMetrics.Ascent(e.TextFont);
+                    int right = full.Right - Dpi.S(4);   // etwas links von der Schalter-Kante (Schalter endet bei Right − 2)
+                    var r2 = new Rectangle(full.X - Dpi.S(200), top, right - (full.X - Dpi.S(200)), FontMetrics.Height(e.TextFont));
+                    TextRenderer.DrawText(e.Graphics, hi.Note, e.TextFont, r2, Disabled,
+                        (flags & ~(TextFormatFlags.VerticalCenter | TextFormatFlags.Left)) | TextFormatFlags.Top | TextFormatFlags.Right | TextFormatFlags.NoPadding);
                 }
                 return;
             }
@@ -5424,7 +5415,7 @@ namespace AVTrayController
             noneCam.Visible = cam && noCam; nonePlayback.Visible = noPlayback; noneMic.Visible = noMic;
             if (cam)
             {
-                if (noCam) y = NoneLine(lblCam, noneCam, pad, y);
+                if (noCam) y = NoneLine(lblCam, noneCam, pad, cw, y);
                 else
                 {
                     lblCam.Location = new Point(pad, y);
@@ -5434,9 +5425,9 @@ namespace AVTrayController
                     y += ch + Dpi.S(6);
                 }
             }
-            y = noPlayback ? NoneLine(lblPlayback, nonePlayback, pad, y)
+            y = noPlayback ? NoneLine(lblPlayback, nonePlayback, pad, cw, y)
                            : Section(lblPlayback, lists ? (Control)lstPlayback : ddPlayback, slPlayback, pctPlayback, pad, cw, y);
-            y = noMic ? NoneLine(lblMic, noneMic, pad, y + Dpi.S(6))
+            y = noMic ? NoneLine(lblMic, noneMic, pad, cw, y + Dpi.S(6))
                       : Section(lblMic, lists ? (Control)lstMic : ddMic, slMic, pctMic, pad, cw, y + Dpi.S(6));
 
             y += Dpi.S(14); separators.Add(y); y += Dpi.S(12);
@@ -5458,10 +5449,11 @@ namespace AVTrayController
         // Überschrift mit grauem "nicht gefunden" daneben – auf derselben Grundlinie. Beide Labels zeichnen ab ihrer
         // Oberkante, die Grundlinie liegt also Oberkante + Ascent (aus GDI, wie es tatsächlich gerastert wird).
         // (Unterkanten bündig war 1 px zu tief: Ascent und Zeilenhöhe runden unterschiedlich.)
-        int NoneLine(Label lbl, Label none, int pad, int y)
+        // "nicht gefunden" rechtsbündig – schließt rechts mit der Prozentangabe der Regler ab
+        int NoneLine(Label lbl, Label none, int pad, int cw, int y)
         {
             lbl.Location = new Point(pad, y);
-            none.Location = new Point(pad + lbl.PreferredWidth + Dpi.S(4), y + FontMetrics.Ascent(lbl.Font) - FontMetrics.Ascent(none.Font));
+            none.Location = new Point(pad + cw - none.PreferredWidth, y + FontMetrics.Ascent(lbl.Font) - FontMetrics.Ascent(none.Font));
             return y + lbl.PreferredHeight + Dpi.S(8);
         }
 
