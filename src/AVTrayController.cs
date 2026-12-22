@@ -7559,12 +7559,21 @@ namespace AVTrayController
         // Wiedergabegeräte und Mikrofone als Liste direkt im Menü (ein Klick statt Untermenü):
         // Überschrift, darunter die Geräte; das aktuelle Standardgerät mit Akzentstrich
         // Menü auf den aktuellen Stand bringen (beim Rechtsklick-Druck und nochmal beim Öffnen – dann ohne Größenänderung)
+        // Schutz gegen erneuten Aufruf während des Füllens: Die Geräteabfrage (COM) kann Fensternachrichten
+        // verarbeiten – dabei kam "Opening" dazwischen und die Geräte standen doppelt im Menü
+        bool preparingMenu;
+
         void PrepareMenu()
         {
-            if (trayMenu == null) return;
-            Palette.Refresh();   // Hell/Dunkel bei jedem Öffnen neu prüfen
-            UpdateMenuTexts();
-            FillDeviceItems(trayMenu);
+            if (trayMenu == null || preparingMenu) return;
+            preparingMenu = true;
+            try
+            {
+                Palette.Refresh();   // Hell/Dunkel bei jedem Öffnen neu prüfen
+                UpdateMenuTexts();
+                FillDeviceItems(trayMenu);
+            }
+            finally { preparingMenu = false; }
         }
 
         void FillDeviceItems(ContextMenuStrip menu)
