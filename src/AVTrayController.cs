@@ -2318,8 +2318,12 @@ namespace AVTrayController
             }
             float d = 8 * u;
             using (var b = new SolidBrush(Dot)) g.FillEllipse(b, r.X + 12 * u, (Height - d) / 2f, d, d);
-            TextRenderer.DrawText(g, text, Font, new Rectangle((int)(r.X + 26 * u), 0, (int)(w - 26 * u), Height), Palette.Fore,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            // Versalien optisch mittig (VerticalCenter mittelt die ganze Zeilenbox – Text hing 1–2 px zu tief):
+            // Grundlinie = Mitte + halbe Versalhöhe (≈ 0,7 em)
+            float em = Font.SizeInPoints / 72f * 96f * u;
+            int top = (int)Math.Round(Height / 2f + 0.35f * em - FontMetrics.Ascent(Font));
+            TextRenderer.DrawText(g, text, Font, new Rectangle((int)(r.X + 26 * u), top, (int)(w - 26 * u), FontMetrics.Height(Font)), Palette.Fore,
+                TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -3226,8 +3230,8 @@ namespace AVTrayController
             var camControl = new ToggleSwitch { Text = L.T("settings.cameras.control"), Checked = Settings.CameraControl, Location = new Point(16, gy + 30), Width = W - 32 };
             p.Controls.Add(camControl);
             gy = AddHint(p, L.T("settings.cameras.hint"), gy + 56, 16 + 54) + 12;
-            const int BadgeW = 150;
-            var admin = new ToggleSwitch { Text = L.T("menu.adminStart"), Checked = adminEnabled(), Location = new Point(16, gy), Width = W - 32 - BadgeW - 8 };
+            const int BadgeW = 190;
+            var admin = new ToggleSwitch { Text = L.T("settings.cameras.admin"), Checked = adminEnabled(), Location = new Point(16, gy), Width = W - 32 - BadgeW - 8 };
             p.Controls.Add(admin);
             bool elevated = Elevation.IsElevated;
             var badge = new StatusBadge
@@ -3239,7 +3243,7 @@ namespace AVTrayController
             p.Controls.Add(badge);
             new ToolTip().SetToolTip(badge, L.T(elevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") +
                 (AdminAutostart.RelaunchProblem != null ? "\n" + AdminAutostart.RelaunchProblem : ""));
-            gy += 24;
+            gy = AddHint(p, L.T("settings.cameras.adminHint"), gy + 26, 16 + 54);
             p.Height = gy + 16;
 
             // ---------- Seite "Taskleiste": Symbole + Linksklick, Rechtsklick, Geräteauswahl, Symbolstil, Live-Punkt ----------
