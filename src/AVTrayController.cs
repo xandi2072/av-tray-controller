@@ -4612,8 +4612,10 @@ namespace AVTrayController
             }
             int radius = Z(14);
             int circle = Z(40), inset = Z(12);
-            float contentH = ts.Height + (details != null ? Z(8) + details.Count * lineH : 0);
-            int cardH = Math.Max(Z(64), (int)Math.Ceiling(contentH) + Z(24));
+            // Kopf (Kreis + Überschrift) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
+            // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
+            int headH = Math.Max(Z(64), (int)Math.Ceiling(ts.Height) + Z(24));
+            int cardH = details == null ? headH : headH - Z(10) + (int)Math.Ceiling(details.Count * lineH) + Z(9);
             int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
             int w = cardW + ShadowSize * 2, h = cardH + ShadowSize * 2;
 
@@ -4639,9 +4641,8 @@ namespace AVTrayController
                 }
 
                 // farbiger Kreis mit weißem Symbol (bei Detailzeilen oben auf Höhe der Überschrift)
-                float textTop = ShadowSize + (cardH - contentH) / 2f;
-                float circY = details == null ? ShadowSize + (cardH - circle) / 2f
-                                              : Math.Max(ShadowSize + inset, textTop + ts.Height / 2f - circle / 2f);
+                float textTop = ShadowSize + (headH - ts.Height) / 2f;
+                float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
                 using (var b = new SolidBrush(accent)) g.FillEllipse(b, circ);
                 float gs = 22 * u;
@@ -4653,7 +4654,7 @@ namespace AVTrayController
                     g.DrawString(text, font, b, tx, textTop);
                 if (details != null)
                 {
-                    float ly = textTop + ts.Height + Z(8);
+                    float ly = ShadowSize + headH - Z(10);
                     float ds = Z(18), gs2 = Z(11);
                     foreach (var d in details)
                     {
