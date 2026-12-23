@@ -1622,7 +1622,8 @@ namespace AVTrayController
             {
                 var r = TileRect(i);
                 var inner = new Rectangle(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset);
-                Color c = i == AccentRow ? Palette.Accent : Parse(custom);   // Akzent wie Buttons/Schalter im aktuellen Modus
+                // Akzent als Grundfarbe – so zeigt auch Windows die gewählte Farbe (Bedienelemente nutzen hellere/dunklere Abstufungen)
+                Color c = i == AccentRow ? Palette.AccentBase : Parse(custom);
                 // Ring: gewählt kräftig, beim Überfahren dünn, Tastaturfokus gepunktet
                 if (i == sel || (i == hot && Enabled))
                 {
