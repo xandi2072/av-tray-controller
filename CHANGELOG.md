@@ -28,7 +28,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 
 ### Statusmeldungen
 - Dezente Einblendung am Bildschirm, immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
-- Position (oben/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige einstellbar – ausführlich steht jeder Schritt in einer eigenen Zeile mit farbigem Symbol (grün an, rot aus, blau Gerät/Wert), Gerätenamen gekürzt
+- Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige einstellbar – ausführlich steht jeder Schritt in einer eigenen Zeile mit farbigem Symbol (grün an, rot aus, blau Gerät/Wert), Gerätenamen gekürzt
 - Meldung festhalten: Maustaste auf der Meldung gedrückt halten – dabei lässt sie sich auch verschieben; Loslassen bzw. Klick schließt sie
 
 ### Kameras

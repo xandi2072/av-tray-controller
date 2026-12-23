@@ -82,7 +82,7 @@ Rechtsklick → **Einstellungen…**
 
 | Option | Auswahl |
 |---|---|
-| Statusmeldungen | an/aus · Position (oben/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
+| Statusmeldungen | an/aus · Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
 | Kamera und Mikrofon | Statusmeldung, wenn eine App beginnt, Kamera oder Mikrofon zu benutzen |
 | Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 

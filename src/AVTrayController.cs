@@ -759,7 +759,7 @@ namespace AVTrayController
 
         // Statusmeldung: Position (t/b = oben/unten, l/c/r = links/Mitte/rechts), Größe (s/m/l),
         // ausführlich (bei Sets jeden Schritt zeigen), Anzeigedauer in ms (0,5–10 s in 0,5-s-Schritten)
-        public static readonly string[] OverlayPositions = { "tl", "tc", "tr", "bl", "bc", "br" };
+        public static readonly string[] OverlayPositions = { "tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br" };   // 3×3, zeilenweise
         public static readonly string[] OverlaySizes = { "s", "m", "l" };
 
         public static string OverlayPosition
@@ -2099,6 +2099,98 @@ namespace AVTrayController
         }
     }
 
+    // Position der Statusmeldung: kleiner Bildschirm mit 3×3 Feldern, gewähltes Feld in Akzentfarbe
+    class PositionPicker : ModernControl
+    {
+        string value = "bc";
+        int hot = -1, focusIndex;
+        readonly ToolTip tip = new ToolTip();
+        public event EventHandler ValueChanged;
+
+        public PositionPicker() { Size = new Size(256, 102); Cursor = Cursors.Hand; }
+
+        public string Value
+        {
+            get { return value; }
+            set { int i = Array.IndexOf(Settings.OverlayPositions, value); this.value = i >= 0 ? value : "bc"; focusIndex = Math.Max(0, i); Invalidate(); }
+        }
+
+        int Selected { get { return Array.IndexOf(Settings.OverlayPositions, value); } }
+
+        RectangleF Cell(int i)
+        {
+            float u = Dpi.F, pad = 8 * u, gap = 6 * u;
+            float cw = (Width - 1 - 2 * pad - 2 * gap) / 3f, ch = (Height - 1 - 2 * pad - 2 * gap) / 3f;
+            return new RectangleF((float)Math.Round(0.5f + pad + (i % 3) * (cw + gap)), (float)Math.Round(0.5f + pad + (i / 3) * (ch + gap)),
+                                  (float)Math.Round(cw), (float)Math.Round(ch));
+        }
+
+        int IndexAt(Point p) { for (int i = 0; i < 9; i++) if (Cell(i).Contains(p)) return i; return -1; }
+
+        void Choose(int i)
+        {
+            if (i < 0 || !Enabled) return;
+            focusIndex = i;
+            string v = Settings.OverlayPositions[i];
+            if (v == value) return;
+            value = v;
+            Invalidate();
+            if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int i = IndexAt(e.Location);
+            if (i != hot) { hot = i; tip.SetToolTip(this, i >= 0 ? L.T("settings.overlay.pos." + Settings.OverlayPositions[i]) : null); Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Location)); } base.OnMouseClick(e); }
+        protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int f = focusIndex;
+            if (e.KeyCode == Keys.Left && f % 3 > 0) f--;
+            else if (e.KeyCode == Keys.Right && f % 3 < 2) f++;
+            else if (e.KeyCode == Keys.Up && f >= 3) f -= 3;
+            else if (e.KeyCode == Keys.Down && f < 6) f += 3;
+            if (f != focusIndex) Choose(f);   // Pfeiltasten wählen direkt
+            base.OnKeyDown(e);
+        }
+
+        protected override void Dispose(bool disposing) { if (disposing) tip.Dispose(); base.Dispose(disposing); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F;
+            // Bildschirm: Fläche mit Rahmen
+            using (var p = Palette.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 6 * u))
+            {
+                using (var b = new SolidBrush(Palette.Surface)) g.FillPath(b, p);
+                using (var pen = new Pen(Focused && ShowFocusCues ? Palette.Accent : Palette.Border)) g.DrawPath(pen, p);
+            }
+            int sel = Selected;
+            for (int i = 0; i < 9; i++)
+            {
+                var r = Cell(i);
+                bool isSel = i == sel, isHot = i == hot && Enabled;
+                Color fill = isSel ? (Enabled ? (isHot ? Palette.AccentHover : Palette.Accent) : Palette.Disabled)
+                                   : isHot ? Palette.SurfaceHover : Palette.Window;
+                using (var p = Palette.Round(r, 4 * u))
+                {
+                    using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+                    if (!isSel)
+                        using (var p2 = Palette.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 4 * u))
+                        using (var pen = new Pen(isHot ? Palette.BorderStrong : Palette.Border)) g.DrawPath(pen, p2);
+                }
+            }
+        }
+    }
+
     // Auswahlknopf (Windows-11-Stil); Gruppenlogik macht der Aufrufer
     class ModernRadio : ModernControl
     {
@@ -3143,26 +3235,23 @@ namespace AVTrayController
             var overlay = new ToggleSwitch { Text = L.T("settings.overlay"), Checked = Settings.ShowOverlay, Location = new Point(16, gy + 30), Width = W - 32 };
             p.Controls.Add(overlay);
             gy += 66;
+            // links: Position als kleiner Bildschirm mit 3×3 Feldern; rechts untereinander Größe und Anzeigedauer
             p.Controls.Add(SubLabel(L.T("settings.overlay.position"), 16, gy));
+            var position = new PositionPicker { Location = new Point(16, gy + 22), Size = new Size(Col, 102), Value = Settings.OverlayPosition };
             p.Controls.Add(SubLabel(L.T("settings.overlay.size"), Col2, gy));
-            var position = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
-            position.SetItems(Array.ConvertAll(Settings.OverlayPositions, k => L.T("settings.overlay.pos." + k)),
-                Math.Max(0, Array.IndexOf(Settings.OverlayPositions, Settings.OverlayPosition)));
             var overlaySize = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
             overlaySize.SetItems(Array.ConvertAll(Settings.OverlaySizes, k => L.T("settings.overlay.size." + k)),
                 Math.Max(0, Array.IndexOf(Settings.OverlaySizes, Settings.OverlaySize)));
-            p.Controls.Add(position);
-            p.Controls.Add(overlaySize);
-            gy += 70;
-            p.Controls.Add(SubLabel(L.T("settings.overlay.duration"), 16, gy));
-            p.Controls.Add(SubLabel(L.T("settings.overlay.details"), Col2, gy));
+            p.Controls.Add(SubLabel(L.T("settings.overlay.duration"), Col2, gy + 70));
             var durations = new List<string>();
             for (int i = 1; i <= 20; i++)
                 durations.Add(L.T("settings.overlay.seconds", (i * 0.5).ToString("0.0", CultureInfo.CurrentCulture)));
-            var duration = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
+            var duration = new ModernDropDown { Location = new Point(Col2, gy + 92), Width = Col };
             duration.SetItems(durations, Settings.OverlayDuration / 500 - 1);
-            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(Col2, gy + 26), Width = Col };
-            p.Controls.Add(duration);
+            p.Controls.AddRange(new Control[] { position, overlaySize, duration });
+            gy += 140;
+            p.Controls.Add(SubLabel(L.T("settings.overlay.details"), 16, gy));
+            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(16, gy + 26), Width = W - 32 };
             p.Controls.Add(details);
             gy += 66;
             gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
@@ -3231,7 +3320,7 @@ namespace AVTrayController
                 }
             };
             overlay.CheckedChanged += (s, e) => { Settings.ShowOverlay = overlay.Checked; if (overlay.Checked) previewOverlay(); };
-            position.SelectedIndexChanged += (s, e) => { Settings.OverlayPosition = Settings.OverlayPositions[position.SelectedIndex]; previewOverlay(); };
+            position.ValueChanged += (s, e) => { Settings.OverlayPosition = position.Value; previewOverlay(); };
             overlaySize.SelectedIndexChanged += (s, e) => { Settings.OverlaySize = Settings.OverlaySizes[overlaySize.SelectedIndex]; previewOverlay(); };
             duration.SelectedIndexChanged += (s, e) => { Settings.OverlayDuration = (duration.SelectedIndex + 1) * 500; previewOverlay(); };
             details.CheckedChanged += (s, e) => { Settings.OverlayDetails = details.Checked; previewOverlay(); };
@@ -4519,7 +4608,7 @@ namespace AVTrayController
             string at = Settings.OverlayPosition;
             int margin = Dpi.S(24);
             int x = at[1] == 'l' ? wa.Left + margin : at[1] == 'r' ? wa.Right - w - margin : wa.Left + (wa.Width - w) / 2;
-            int y = at[0] == 't' ? wa.Top + margin : wa.Bottom - h - Dpi.S(60);
+            int y = at[0] == 't' ? wa.Top + margin : at[0] == 'm' ? wa.Top + (wa.Height - h) / 2 : wa.Bottom - h - Dpi.S(60);
             pos = new NPoint { X = x, Y = y };
             }
 
