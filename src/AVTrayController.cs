@@ -827,9 +827,10 @@ namespace AVTrayController
             set { Put("OverlayColors", value); }
         }
 
-        // Aufmerksamkeits-Effekt der Statusmeldungen: "none" oder "ring" (Leuchtring um die Karte, Andi 23.12.2026);
+        // Aufmerksamkeits-Effekt der Statusmeldungen: "none", "ring" (Leuchtring um die Karte), "pulse2" (Feld pulsiert
+        // zweimal), "shakepulse" (Kopfschütteln + Puls), "twist" (Dreh-Schütteln) – Andi 23.12.2026;
         // weitere Effekte hier ergänzen (+ Overlay.Animate, lang-Keys settings.overlay.effect.<name>)
-        public static readonly string[] OverlayEffects = { "none", "ring" };
+        public static readonly string[] OverlayEffects = { "none", "ring", "pulse2", "shakepulse", "twist" };
         public static string OverlayEffect
         {
             get { string v = Get("OverlayEffect", "ring"); return Array.IndexOf(OverlayEffects, v) >= 0 ? v : "ring"; }
@@ -4918,15 +4919,38 @@ namespace AVTrayController
         static int ShadowSize { get { return Dpi.S(12); } }
         [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint ini);
 
-        // Leuchtring (Aufmerksamkeits-Effekt): fertige Karte als Bild, darum herum pro Bild ein Schein, der sich ausbreitet
-        // und verblasst. Das Fenster ist dafür rundum um ringExt größer.
-        Bitmap cardBmp;
-        bool ringOn;
-        int ringExt;
-        float ringSpread, ringRadius;
-        RectangleF ringCard;
-        Color ringColor;
-        const double RingStart = 170, RingLength = 800;   // ms ab Einblenden (nach dem 150-ms-Aufblenden)
+        // Aufmerksamkeits-Effekte (Settings.OverlayEffect): fertige Karte ohne Feld + Feld als eigene Bilder, pro Bild
+        // neu zusammengesetzt (verschoben, gedreht, Feld skaliert, Leuchtring dahinter). Fenster rundum um fxExt größer.
+        Bitmap cardBmp, tileBmp;
+        bool fxOn;
+        string fxName;
+        int fxExt;
+        float fxSpread, fxRadius;
+        RectangleF fxCard;
+        PointF fxTileCenter;
+        Color fxColor;
+        const double FxStart = 170;   // ms ab Einblenden (nach dem 150-ms-Aufblenden)
+
+        // Bewegungsverläufe (Zeitanteil → Wert), wie in der Vorschau-Seite abgestimmt
+        static readonly double[] ShakeT = { 0, .15, .3, .45, .6, .75, 1 }, ShakeV = { 0, -7, 6, -4, 3, -1, 0 };      // px
+        static readonly double[] PulseT = { 0, .3, .55, .75, 1 }, PulseV = { 1, 1.16, .96, 1.05, 1 };                 // Faktor
+        static readonly double[] TwistT = { 0, .15, .35, .55, .75, 1 }, TwistV = { 0, -3, 2.5, -1.5, .8, 0 };         // Grad
+
+        static double Key(double p, double[] t, double[] v)
+        {
+            if (p <= 0) return v[0];
+            if (p >= 1) return v[v.Length - 1];
+            int i = 0;
+            while (i < t.Length - 2 && p > t[i + 1]) i++;
+            double f = (p - t[i]) / (t[i + 1] - t[i]);
+            f = f * f * (3 - 2 * f);   // weich zwischen den Punkten
+            return v[i] + (v[i + 1] - v[i]) * f;
+        }
+
+        static double EffectLength(string fx)
+        {
+            return fx == "ring" ? 800 : fx == "pulse2" ? 1110 : fx == "shakepulse" ? 520 : fx == "twist" ? 500 : 0;
+        }
 
         // Windows-Einstellung "Animationseffekte" (Barrierefreiheit): aus → keine Effekte
         static bool AnimationsEnabled()
@@ -4936,10 +4960,13 @@ namespace AVTrayController
             return on;
         }
 
-        static bool RingWanted(Color accent)
+        // Effekt für diese Meldung oder null
+        static string EffectWanted(Color accent)
         {
-            if (Settings.OverlayEffect != "ring" || !AnimationsEnabled()) return false;
-            return Settings.OverlayEffectScope == "all" || accent == TrayApp.Orange || accent == TrayApp.LiveRed;
+            string fx = Settings.OverlayEffect;
+            if (fx == "none" || !AnimationsEnabled()) return null;
+            bool attention = accent == TrayApp.Orange || accent == TrayApp.LiveRed;
+            return Settings.OverlayEffectScope == "all" || attention ? fx : null;
         }
         readonly System.Windows.Forms.Timer anim;
         IntPtr memDc = IntPtr.Zero, hBmp = IntPtr.Zero, oldBmp = IntPtr.Zero;
@@ -5112,15 +5139,19 @@ namespace AVTrayController
                 float textTop = ShadowSize + (headH - textBlockH) / 2f;
                 float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
-                // abgerundetes Quadrat wie überall in der App (Kacheln, Farbfelder) statt Kreis
-                using (var b = new SolidBrush(accent))
-                using (var p = RoundRect(circ, Z(8)))
-                    g.FillPath(b, p);
-                // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Kreis) – bei 100 %
-                // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
-                float gs = 28 * u;
-                Glyphs.Draw(g, glyph == Glyph.None ? Glyph.Check : glyph,
-                    new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), GlyphOn(accent), active);
+                // abgerundetes Quadrat wie überall in der App (Kacheln, Farbfelder) statt Kreis; wird zuletzt gezeichnet –
+                // bei Effekten mit pulsierendem Feld in ein eigenes Bild
+                Action<Graphics> drawTile = tg =>
+                {
+                    using (var tb = new SolidBrush(accent))
+                    using (var tp = RoundRect(circ, Z(8)))
+                        tg.FillPath(tb, tp);
+                    // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Feld) – bei 100 %
+                    // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
+                    float tgs = 28 * u;
+                    Glyphs.Draw(tg, glyph == Glyph.None ? Glyph.Check : glyph,
+                        new RectangleF(circ.X + (circle - tgs) / 2, circ.Y + (circle - tgs) / 2, tgs, tgs), GlyphOn(accent), active);
+                };
 
                 float tx = circ.Right + Z(14);
                 if (barHead)
@@ -5182,22 +5213,36 @@ namespace AVTrayController
                     }
                 }
 
-                ringOn = RingWanted(accent);
-                if (ringOn)
+                fxName = EffectWanted(accent);
+                if (fxName != null)
                 {
+                    // Karte ohne Feld + Feld als eigenes Bild (gleich groß, gleiche Lage) – so lässt es sich einzeln skalieren
                     cardBmp = (Bitmap)bmp.Clone();
-                    ringExt = Z(16);
-                    ringSpread = Z(14);
-                    ringRadius = radius;
-                    ringColor = accent;
-                    ringCard = new RectangleF(ShadowSize + ringExt, ShadowSize + ringExt, cardW, cardH);
-                    ComposeRing(0);
+                    tileBmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    using (var tileG = Graphics.FromImage(tileBmp))
+                    {
+                        tileG.SmoothingMode = SmoothingMode.AntiAlias;
+                        tileG.Clear(Color.Transparent);
+                        drawTile(tileG);
+                    }
+                    fxExt = Z(20);
+                    fxSpread = Z(14);
+                    fxRadius = radius;
+                    fxColor = accent;
+                    fxCard = new RectangleF(ShadowSize, ShadowSize, cardW, cardH);
+                    fxTileCenter = new PointF(circ.X + circle / 2f, circ.Y + circle / 2f);
+                    fxOn = true;
+                    Compose(0);
                 }
-                else SetFrame(bmp);
+                else
+                {
+                    drawTile(g);
+                    SetFrame(bmp);
+                }
             }
 
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-            int ex = ringOn ? ringExt : 0;   // Platz für den Leuchtring – Karte bleibt an derselben Stelle
+            int ex = fxOn ? fxExt : 0;   // Platz für den Effekt (Ring, Schütteln, Drehen) – Karte bleibt an derselben Stelle
             size = new NSize { W = w + 2 * ex, H = h + 2 * ex };
             string at = Settings.OverlayPosition;
             int margin = Dpi.S(24);
@@ -5301,26 +5346,57 @@ namespace AVTrayController
             hBmp = nb;
         }
 
-        // Karte mit Leuchtring: p = Fortschritt 0..1 (breitet sich aus, verblasst); außerhalb davon nur die Karte
-        void ComposeRing(double p)
+        // Bild zum Zeitpunkt ms (ab Einblenden) zusammensetzen; vor bzw. nach dem Effekt = ruhende Karte (pixelgenau)
+        void Compose(double ms)
         {
             if (cardBmp == null) return;
-            using (var fb = new Bitmap(cardBmp.Width + 2 * ringExt, cardBmp.Height + 2 * ringExt, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            double t = ms - FxStart;
+            float dx = 0, ang = 0, sc = 1;
+            double ring = -1;
+            switch (fxName)
+            {
+                case "ring": ring = t / 800; break;
+                case "pulse2": sc = (float)(Key(t / 520, PulseT, PulseV) * Key((t - 590) / 520, PulseT, PulseV)); break;
+                case "shakepulse":
+                    dx = (float)(Key(t / 420, ShakeT, ShakeV) * Dpi.F * scale);
+                    sc = (float)Key(t / 520, PulseT, PulseV);
+                    break;
+                case "twist": ang = (float)Key(t / 500, TwistT, TwistV); break;
+            }
+            int e = fxExt, cw = cardBmp.Width, ch = cardBmp.Height;
+            using (var fb = new Bitmap(cw + 2 * e, ch + 2 * e, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(fb))
             {
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                if (p > 0 && p < 1)
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.Half;   // 1:1 ohne Verschiebung um einen halben Pixel
+                float cx = e + fxCard.X + fxCard.Width / 2f, cy = e + fxCard.Y + fxCard.Height / 2f;
+                if (dx != 0 || ang != 0)
                 {
-                    double eased = 1 - Math.Pow(1 - p, 3);
-                    float spread = (float)(ringSpread * eased);
-                    var r = ringCard;
+                    g.TranslateTransform(cx + dx, cy);
+                    g.RotateTransform(ang);
+                    g.TranslateTransform(-cx, -cy);
+                }
+                if (ring > 0 && ring < 1)
+                {
+                    // Schein breitet sich aus und verblasst
+                    double eased = 1 - Math.Pow(1 - ring, 3);
+                    float spread = (float)(fxSpread * eased);
+                    var r = new RectangleF(e + fxCard.X, e + fxCard.Y, fxCard.Width, fxCard.Height);
                     r.Inflate(spread, spread);
-                    using (var b = new SolidBrush(Color.FromArgb((int)(150 * (1 - p)), ringColor)))
-                    using (var path = RoundRect(r, ringRadius + spread))
+                    using (var b = new SolidBrush(Color.FromArgb((int)(150 * (1 - ring)), fxColor)))
+                    using (var path = RoundRect(r, fxRadius + spread))
                         g.FillPath(b, path);
                 }
-                g.DrawImage(cardBmp, new Rectangle(ringExt, ringExt, cardBmp.Width, cardBmp.Height));
+                g.DrawImage(cardBmp, new Rectangle(e, e, cw, ch));
+                if (sc == 1) g.DrawImage(tileBmp, new Rectangle(e, e, cw, ch));
+                else
+                {
+                    // Feld um seine Mitte skalieren
+                    float tcx = e + fxTileCenter.X, tcy = e + fxTileCenter.Y;
+                    g.DrawImage(tileBmp, new RectangleF(tcx - (tcx - e) * sc, tcy - (tcy - e) * sc, cw * sc, ch * sc));
+                }
                 SetFrame(fb);
             }
         }
@@ -5328,11 +5404,10 @@ namespace AVTrayController
         void Animate(object sender, EventArgs e)
         {
             double ms = (DateTime.Now - start).TotalMilliseconds;
-            if (ringOn)
+            if (fxOn)
             {
-                double t = (ms - RingStart) / RingLength;
-                if (t >= 1) { ringOn = false; ComposeRing(1); }
-                else if (t > 0) ComposeRing(t);
+                if (ms >= FxStart + EffectLength(fxName)) { fxOn = false; Compose(0); }   // ruhende Karte
+                else if (ms > FxStart) Compose(ms);
                 if (holding) Apply(255);
             }
             if (holding) return;   // festgehalten
@@ -5351,8 +5426,9 @@ namespace AVTrayController
 
         void FreeBitmap()
         {
-            ringOn = false;
+            fxOn = false;
             if (cardBmp != null) { cardBmp.Dispose(); cardBmp = null; }
+            if (tileBmp != null) { tileBmp.Dispose(); tileBmp = null; }
             if (memDc == IntPtr.Zero) return;
             SelectObject(memDc, oldBmp);
             DeleteObject(hBmp);

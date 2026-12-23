@@ -84,7 +84,7 @@ Rechtsklick → **Einstellungen…**
 |---|---|
 | Statusmeldungen | an/aus · Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts; Standard oben Mitte) · Größe · Anzeigedauer 0,5–10 s (Standard 3 s) · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
 | Farben | Windows-Akzentfarbe (Standard), Farbe der Tray-Symbole oder Ampel (grün/rot/blau) |
-| Effekt | Leuchtring um die Meldung (Standard) oder keiner – bei Hinweisen und Gerätezugriff (Standard) oder bei allen Meldungen |
+| Effekt | Leuchtring um die Meldung (Standard), Feld pulsiert, Schütteln + Puls, Dreh-Schütteln oder keiner – bei Hinweisen und Gerätezugriff (Standard) oder bei allen Meldungen |
 | Kamera und Mikrofon | Statusmeldung, wenn eine App beginnt, Kamera oder Mikrofon zu benutzen |
 | Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 
