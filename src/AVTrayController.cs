@@ -519,19 +519,19 @@ namespace AVTrayController
                 case MicMute: return L.T("cmd.mic.mute");
                 case MicUnmute: return L.T("cmd.mic.unmute");
                 case MicNext: return L.T("cmd.mic.next");
-                case MicUse: return L.T("cmd.mic.use", c.ArgName);
+                case MicUse: return L.T("cmd.mic.use", DeviceNames.Strip(c.ArgName));
                 case MicVolume: return L.T("cmd.mic.volume", c.Arg);
                 case SoundToggle: return L.T("cmd.sound.toggle");
                 case SoundMute: return L.T("cmd.sound.mute");
                 case SoundUnmute: return L.T("cmd.sound.unmute");
                 case PlaybackNext: return L.T("cmd.playback.next");
-                case PlaybackUse: return L.T("cmd.playback.use", c.ArgName);
+                case PlaybackUse: return L.T("cmd.playback.use", DeviceNames.Strip(c.ArgName));
                 case PlaybackVolume: return L.T("cmd.playback.volume", c.Arg);
                 case CamToggle: return L.T("cmd.cam.toggle");
                 case CamOff: return L.T("cmd.cam.off");
                 case CamOn: return L.T("cmd.cam.on");
                 case CamNext: return L.T("cmd.cam.next");
-                case CamUse: return L.T("cmd.cam.use", c.ArgName);
+                case CamUse: return L.T("cmd.cam.use", DeviceNames.Strip(c.ArgName));
                 case CamEnableDevices: return L.T("cmd.cam.enabledevices");
                 case PrivacyToggle: return L.T("cmd.privacy.toggle");
                 case AllToggle: return L.T("cmd.all.toggle");
@@ -565,7 +565,7 @@ namespace AVTrayController
             {
                 case MicUse:
                 case PlaybackUse:
-                case CamUse: return c.ArgName;
+                case CamUse: return DeviceNames.Strip(c.ArgName);   // gespeichert bleibt der volle Name
                 case MicVolume:
                 case PlaybackVolume: return c.Arg + " %";
                 case SetRun: return c.Arg;
@@ -3078,11 +3078,13 @@ namespace AVTrayController
                 if (cams.Count > 0)
                 {
                     cam.Add(new ToolStripSeparator());
-                    foreach (var c in cams)
+                    var camNames = DeviceNames.Short(cams.ConvertAll(x => x.Name));
+                    for (int i = 0; i < cams.Count; i++)
                     {
-                        var cc = c;
-                        cam.Add(L.T("add.use", Esc(c.Name)), null,
+                        var cc = cams[i];
+                        var ci = cam.Add(L.T("add.use", Esc(camNames[i])), null,
                             (s, e) => Add(new Command(global::AVTrayController.Commands.CamUse, cc.Id, cc.Name)));
+                        if (camNames[i] != cc.Name) ci.ToolTipText = cc.Name;
                     }
                 }
             }
@@ -3133,6 +3135,7 @@ namespace AVTrayController
         {
             var it = new ToolStripMenuItem(text);
             Theme.StyleDropDown(it.DropDown);
+            it.DropDown.ShowItemToolTips = true;   // volle Gerätenamen
             parent.Add(it);
             return it.DropDownItems;
         }
@@ -3147,10 +3150,12 @@ namespace AVTrayController
             var devices = Audio.List(flow);
             if (devices.Count == 0) return;
             items.Add(new ToolStripSeparator());
-            foreach (var d in devices)
+            var shown = DeviceNames.Short(devices.ConvertAll(x => x.Name));   // ohne Windows-Zusatz, voller Name als Tooltip
+            for (int i = 0; i < devices.Count; i++)
             {
-                var dev = d;
-                items.Add(L.T("add.use", Esc(d.Name)), null, (s, e) => Add(new Command(type, dev.Id, dev.Name)));
+                var dev = devices[i];
+                var it = items.Add(L.T("add.use", Esc(shown[i])), null, (s, e) => Add(new Command(type, dev.Id, dev.Name)));
+                if (shown[i] != dev.Name) it.ToolTipText = dev.Name;
             }
         }
 
