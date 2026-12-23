@@ -175,6 +175,7 @@ settings.overlay.effect.ring = Leuchtring
 settings.overlay.effect.pulse2 = Feld pulsiert
 settings.overlay.effect.shakepulse = Schütteln + Puls
 settings.overlay.effect.twist = Dreh-Schütteln
+settings.overlay.effect.wiggle = Symbol pendelt
 settings.overlay.effectScope = Effekt bei
 settings.overlay.effectScope.warn = Hinweisen und Gerätezugriff
 settings.overlay.effectScope.all = allen Meldungen

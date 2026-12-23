@@ -176,6 +176,7 @@ settings.overlay.effect.ring = Glow ring
 settings.overlay.effect.pulse2 = Icon pulse
 settings.overlay.effect.shakepulse = Shake + pulse
 settings.overlay.effect.twist = Twist
+settings.overlay.effect.wiggle = Icon wiggle
 settings.overlay.effectScope = Effect for
 settings.overlay.effectScope.warn = Warnings and device access
 settings.overlay.effectScope.all = All messages

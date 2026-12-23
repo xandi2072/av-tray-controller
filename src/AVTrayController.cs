@@ -828,9 +828,9 @@ namespace AVTrayController
         }
 
         // Aufmerksamkeits-Effekt der Statusmeldungen: "none", "ring" (Leuchtring um die Karte), "pulse2" (Feld pulsiert
-        // zweimal), "shakepulse" (Kopfschütteln + Puls), "twist" (Dreh-Schütteln) – Andi 23.12.2026;
+        // zweimal), "shakepulse" (Kopfschütteln + Puls), "twist" (Dreh-Schütteln), "wiggle" (Symbol pendelt) – Andi 23.12.2026;
         // weitere Effekte hier ergänzen (+ Overlay.Animate, lang-Keys settings.overlay.effect.<name>)
-        public static readonly string[] OverlayEffects = { "none", "ring", "pulse2", "shakepulse", "twist" };
+        public static readonly string[] OverlayEffects = { "none", "ring", "pulse2", "shakepulse", "twist", "wiggle" };
         public static string OverlayEffect
         {
             get { string v = Get("OverlayEffect", "ring"); return Array.IndexOf(OverlayEffects, v) >= 0 ? v : "ring"; }
@@ -2215,12 +2215,15 @@ namespace AVTrayController
 
         int IndexAt(Point p) { for (int i = 0; i < 9; i++) if (Cell(i).Contains(p)) return i; return -1; }
 
-        void Choose(int i)
+        // Klick auf das schon gewählte Feld: Reselected (z. B. Beispielmeldung nochmal zeigen)
+        public event EventHandler Reselected;
+
+        void Choose(int i, bool click = false)
         {
             if (i < 0 || !Enabled) return;
             focusIndex = i;
             string v = Settings.OverlayPositions[i];
-            if (v == value) return;
+            if (v == value) { if (click && Reselected != null) Reselected(this, EventArgs.Empty); return; }
             value = v;
             Invalidate();
             if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
@@ -2234,7 +2237,7 @@ namespace AVTrayController
         }
 
         protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
-        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Location)); } base.OnMouseClick(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Location), true); } base.OnMouseClick(e); }
         protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -3633,6 +3636,13 @@ namespace AVTrayController
             };
             overlay.CheckedChanged += (s, e) => { Settings.ShowOverlay = overlay.Checked; if (overlay.Checked) previewOverlay(); };
             position.ValueChanged += (s, e) => { Settings.OverlayPosition = position.Value; previewOverlay(); };
+            // erneuter Klick auf die schon gewählte Option zeigt die Beispielmeldung nochmal
+            position.Reselected += (s, e) => previewOverlay();
+            overlaySize.Reselected += (s, e) => previewOverlay();
+            duration.Reselected += (s, e) => previewOverlay();
+            msgColors.Reselected += (s, e) => previewOverlay();
+            effect.Reselected += (s, e) => { TrayApp.PreviewWarning = true; previewOverlay(); };
+            effectScope.Reselected += (s, e) => { TrayApp.PreviewWarning = Settings.OverlayEffectScope == "warn"; previewOverlay(); };
             overlaySize.SelectedIndexChanged += (s, e) => { Settings.OverlaySize = Settings.OverlaySizes[overlaySize.SelectedIndex]; previewOverlay(); };
             duration.SelectedIndexChanged += (s, e) => { Settings.OverlayDuration = (duration.SelectedIndex + 1) * 500; previewOverlay(); };
             details.CheckedChanged += (s, e) => { Settings.OverlayDetails = details.Checked; previewOverlay(); };
@@ -4921,13 +4931,13 @@ namespace AVTrayController
 
         // Aufmerksamkeits-Effekte (Settings.OverlayEffect): fertige Karte ohne Feld + Feld als eigene Bilder, pro Bild
         // neu zusammengesetzt (verschoben, gedreht, Feld skaliert, Leuchtring dahinter). Fenster rundum um fxExt größer.
-        Bitmap cardBmp, tileBmp;
+        Bitmap cardBmp, tileBmp, glyphBmp;
         bool fxOn;
         string fxName;
         int fxExt;
         float fxSpread, fxRadius;
         RectangleF fxCard;
-        PointF fxTileCenter;
+        PointF fxTileCenter, fxGlyphPivot;
         Color fxColor;
         const double FxStart = 170;   // ms ab Einblenden (nach dem 150-ms-Aufblenden)
 
@@ -4935,6 +4945,7 @@ namespace AVTrayController
         static readonly double[] ShakeT = { 0, .15, .3, .45, .6, .75, 1 }, ShakeV = { 0, -7, 6, -4, 3, -1, 0 };      // px
         static readonly double[] PulseT = { 0, .3, .55, .75, 1 }, PulseV = { 1, 1.16, .96, 1.05, 1 };                 // Faktor
         static readonly double[] TwistT = { 0, .15, .35, .55, .75, 1 }, TwistV = { 0, -3, 2.5, -1.5, .8, 0 };         // Grad
+        static readonly double[] WiggleT = { 0, .15, .3, .45, .6, .75, 1 }, WiggleV = { 0, -16, 13, -9, 6, -3, 0 };   // Grad (nur Symbol)
 
         static double Key(double p, double[] t, double[] v)
         {
@@ -4949,7 +4960,7 @@ namespace AVTrayController
 
         static double EffectLength(string fx)
         {
-            return fx == "ring" ? 800 : fx == "pulse2" ? 1110 : fx == "shakepulse" ? 520 : fx == "twist" ? 500 : 0;
+            return fx == "ring" ? 800 : fx == "pulse2" ? 1110 : fx == "shakepulse" ? 520 : fx == "twist" ? 500 : fx == "wiggle" ? 650 : 0;
         }
 
         // Windows-Einstellung "Animationseffekte" (Barrierefreiheit): aus → keine Effekte
@@ -5141,13 +5152,16 @@ namespace AVTrayController
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
                 // abgerundetes Quadrat wie überall in der App (Kacheln, Farbfelder) statt Kreis; wird zuletzt gezeichnet –
                 // bei Effekten mit pulsierendem Feld in ein eigenes Bild
-                Action<Graphics> drawTile = tg =>
+                Action<Graphics> drawSquare = tg =>
                 {
                     using (var tb = new SolidBrush(accent))
                     using (var tp = RoundRect(circ, Z(8)))
                         tg.FillPath(tb, tp);
-                    // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Feld) – bei 100 %
-                    // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
+                };
+                // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Feld) – bei 100 %
+                // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
+                Action<Graphics> drawGlyph = tg =>
+                {
                     float tgs = 28 * u;
                     Glyphs.Draw(tg, glyph == Glyph.None ? Glyph.Check : glyph,
                         new RectangleF(circ.X + (circle - tgs) / 2, circ.Y + (circle - tgs) / 2, tgs, tgs), GlyphOn(accent), active);
@@ -5216,14 +5230,22 @@ namespace AVTrayController
                 fxName = EffectWanted(accent);
                 if (fxName != null)
                 {
-                    // Karte ohne Feld + Feld als eigenes Bild (gleich groß, gleiche Lage) – so lässt es sich einzeln skalieren
+                    // Karte ohne Feld, Feld und Symbol als eigene Bilder (gleich groß, gleiche Lage) – so lassen sie sich
+                    // einzeln skalieren bzw. drehen
                     cardBmp = (Bitmap)bmp.Clone();
                     tileBmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    glyphBmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                     using (var tileG = Graphics.FromImage(tileBmp))
                     {
                         tileG.SmoothingMode = SmoothingMode.AntiAlias;
                         tileG.Clear(Color.Transparent);
-                        drawTile(tileG);
+                        drawSquare(tileG);
+                    }
+                    using (var glyphG = Graphics.FromImage(glyphBmp))
+                    {
+                        glyphG.SmoothingMode = SmoothingMode.AntiAlias;
+                        glyphG.Clear(Color.Transparent);
+                        drawGlyph(glyphG);
                     }
                     fxExt = Z(20);
                     fxSpread = Z(14);
@@ -5231,12 +5253,14 @@ namespace AVTrayController
                     fxColor = accent;
                     fxCard = new RectangleF(ShadowSize, ShadowSize, cardW, cardH);
                     fxTileCenter = new PointF(circ.X + circle / 2f, circ.Y + circle / 2f);
+                    fxGlyphPivot = new PointF(circ.X + circle / 2f, circ.Y + circle * 0.2f);   // pendelt wie eine Glocke von oben
                     fxOn = true;
                     Compose(0);
                 }
                 else
                 {
-                    drawTile(g);
+                    drawSquare(g);
+                    drawGlyph(g);
                     SetFrame(bmp);
                 }
             }
@@ -5351,7 +5375,7 @@ namespace AVTrayController
         {
             if (cardBmp == null) return;
             double t = ms - FxStart;
-            float dx = 0, ang = 0, sc = 1;
+            float dx = 0, ang = 0, sc = 1, glyphAng = 0;
             double ring = -1;
             switch (fxName)
             {
@@ -5362,6 +5386,7 @@ namespace AVTrayController
                     sc = (float)Key(t / 520, PulseT, PulseV);
                     break;
                 case "twist": ang = (float)Key(t / 500, TwistT, TwistV); break;
+                case "wiggle": glyphAng = (float)Key(t / 650, WiggleT, WiggleV); break;
             }
             int e = fxExt, cw = cardBmp.Width, ch = cardBmp.Height;
             using (var fb = new Bitmap(cw + 2 * e, ch + 2 * e, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
@@ -5390,12 +5415,29 @@ namespace AVTrayController
                         g.FillPath(b, path);
                 }
                 g.DrawImage(cardBmp, new Rectangle(e, e, cw, ch));
-                if (sc == 1) g.DrawImage(tileBmp, new Rectangle(e, e, cw, ch));
+                if (sc == 1)
+                {
+                    g.DrawImage(tileBmp, new Rectangle(e, e, cw, ch));
+                    if (glyphAng == 0) g.DrawImage(glyphBmp, new Rectangle(e, e, cw, ch));
+                    else
+                    {
+                        // nur das Symbol pendelt (um einen Punkt oben im Feld), das Feld bleibt ruhig
+                        var state = g.Save();
+                        float px = e + fxGlyphPivot.X, py = e + fxGlyphPivot.Y;
+                        g.TranslateTransform(px, py);
+                        g.RotateTransform(glyphAng);
+                        g.TranslateTransform(-px, -py);
+                        g.DrawImage(glyphBmp, new Rectangle(e, e, cw, ch));
+                        g.Restore(state);
+                    }
+                }
                 else
                 {
-                    // Feld um seine Mitte skalieren
+                    // Feld samt Symbol um die Feldmitte skalieren
                     float tcx = e + fxTileCenter.X, tcy = e + fxTileCenter.Y;
-                    g.DrawImage(tileBmp, new RectangleF(tcx - (tcx - e) * sc, tcy - (tcy - e) * sc, cw * sc, ch * sc));
+                    var dst = new RectangleF(tcx - (tcx - e) * sc, tcy - (tcy - e) * sc, cw * sc, ch * sc);
+                    g.DrawImage(tileBmp, dst);
+                    g.DrawImage(glyphBmp, dst);
                 }
                 SetFrame(fb);
             }
@@ -5429,6 +5471,7 @@ namespace AVTrayController
             fxOn = false;
             if (cardBmp != null) { cardBmp.Dispose(); cardBmp = null; }
             if (tileBmp != null) { tileBmp.Dispose(); tileBmp = null; }
+            if (glyphBmp != null) { glyphBmp.Dispose(); glyphBmp = null; }
             if (memDc == IntPtr.Zero) return;
             SelectObject(memDc, oldBmp);
             DeleteObject(hBmp);
