@@ -3070,13 +3070,15 @@ namespace AVTrayController
 
             y += 16;
             Separator(p, y - 8);
-            // Rechtsklick öffnet: Panel oder Menü (Auswahlknöpfe) – rechts daneben je Ansicht die eigene Geräteauswahl
+            // Rechtsklick öffnet: Panel oder Menü (Auswahlknöpfe); darunter die Geräteauswahl je Ansicht, beschriftet
+            // (nebeneinander in einer Tabelle war nicht zu verstehen, dass die Felder je Zeile etwas anderes bedeuten)
             p.Controls.Add(Header(L.T("settings.style"), 16, y));
-            p.Controls.Add(Header(L.T("settings.devices"), Col2, y));
-            var rbPanel = new ModernRadio { Text = L.T("settings.style.panel"), Location = new Point(16, y + 28), Width = Col, Checked = TrayStyle.Current != TrayStyle.Menu };
-            var rbMenu = new ModernRadio { Text = L.T("settings.style.menu"), Location = new Point(16, y + 68), Width = Col, Checked = TrayStyle.Current == TrayStyle.Menu };
-            var devPanel = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
-            var devMenu = new ModernDropDown { Location = new Point(Col2, y + 68), Width = Col };
+            var rbPanel = new ModernRadio { Text = L.T("settings.style.panel"), Location = new Point(16, y + 26), Width = W - 32, Checked = TrayStyle.Current != TrayStyle.Menu };
+            var rbMenu = new ModernRadio { Text = L.T("settings.style.menu"), Location = new Point(16, y + 58), Width = W - 32, Checked = TrayStyle.Current == TrayStyle.Menu };
+            p.Controls.Add(SubLabel(L.T("settings.devices.panel"), 16, y + 102));
+            p.Controls.Add(SubLabel(L.T("settings.devices.menu"), Col2, y + 102));
+            var devPanel = new ModernDropDown { Location = new Point(16, y + 124), Width = Col };
+            var devMenu = new ModernDropDown { Location = new Point(Col2, y + 124), Width = Col };
             var devItems = new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") };
             devPanel.SetItems(devItems, Settings.DeviceListsPanel ? 0 : 1);
             devMenu.SetItems(devItems, Settings.DeviceListsMenu ? 0 : 1);
@@ -3093,7 +3095,7 @@ namespace AVTrayController
             };
             rbPanel.CheckedChanged += (s, e) => { if (rbPanel.Checked) setStyle(TrayStyle.Panel); };
             rbMenu.CheckedChanged += (s, e) => { if (rbMenu.Checked) setStyle(TrayStyle.Menu); };
-            y += 120;
+            y += 176;
 
             Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
