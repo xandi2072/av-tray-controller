@@ -3044,17 +3044,21 @@ namespace AVTrayController
                 Math.Max(0, Array.IndexOf(themeModes, Theme.Mode)));
             p.Controls.Add(theme);
 
+            // Tastenkürzel: löst beliebige Befehle aus (nicht nur Sets) – daher hier und nicht bei den Sets
             int gy = 100;
             Separator(p, gy - 12);
+            p.Controls.Add(Header(L.T("settings.hotkey"), 16, gy));
+            gy = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), gy + 32);
+            // von einem anderen Programm schon belegt (Windows hat die Anmeldung abgelehnt)
+            if (HotkeyWindow.Taken) gy = AddHint(p, L.T("tray.hotkeyTaken"), gy - 8) + 8;
+            gy += 10;
+
+            // Start direkt über den Kameras – der Admin-Start dort ersetzt den normalen Autostart
+            Separator(p, gy - 10);
             p.Controls.Add(Header(L.T("settings.startup"), 16, gy));
             var auto = new ToggleSwitch { Text = L.T("menu.autostart"), Checked = Autostart.Enabled, Location = new Point(16, gy + 30), Width = W - 32 };
             p.Controls.Add(auto);
             gy += 80;
-
-            // Tastenkürzel: löst beliebige Befehle aus (nicht nur Sets) – daher hier und nicht bei den Sets
-            Separator(p, gy - 10);
-            p.Controls.Add(Header(L.T("settings.hotkey"), 16, gy));
-            gy = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), gy + 32) + 10;
 
             // Kameras: Steuerung an/aus (braucht Admin-Rechte); Admin-Start gehört nur hierher
             Separator(p, gy - 10);
@@ -4746,12 +4750,15 @@ namespace AVTrayController
         const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
         readonly Action onHotkey;
         public bool Registered { get; private set; }
+        // Strg+Alt+M ist von einem anderen Programm belegt (für den Hinweis in den Einstellungen)
+        public static bool Taken;
 
         public HotkeyWindow(Action onHotkey)
         {
             this.onHotkey = onHotkey;
             CreateHandle(new CreateParams());
             Registered = RegisterHotKey(Handle, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.M);
+            Taken = !Registered;
         }
 
         protected override void WndProc(ref Message m)
