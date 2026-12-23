@@ -4943,7 +4943,7 @@ namespace AVTrayController
                 textW = ts.Width;
                 if (details != null)
                 {
-                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(27)) + Z(4);   // Platz fürs Symbol + Luft
+                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(27)) + Z(8);   // 8 px Luft zwischen den Zeilen   // Platz fürs Symbol + Luft
                     foreach (var d in details)
                         textW = Math.Max(textW, d.Indent * Z(18) + Z(36) + g.MeasureString(d.Text, detailFont).Width);
                 }
@@ -4953,7 +4953,7 @@ namespace AVTrayController
             // Kopf (Kreis + Überschrift) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
             // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
             int headH = Math.Max(Z(64), (int)Math.Ceiling(ts.Height) + Z(24));
-            int cardH = details == null ? headH : headH - Z(10) + (int)Math.Ceiling(details.Count * lineH) + Z(9);
+            int cardH = details == null ? headH : headH - Z(10) + (int)Math.Ceiling(details.Count * lineH) + Z(5);   // unten gleich viel Rand wie vorher (Zeilenabstand ist in lineH)
             int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
             int w = cardW + ShadowSize * 2, h = cardH + ShadowSize * 2;
 
@@ -4999,7 +4999,7 @@ namespace AVTrayController
                     foreach (var d in details)
                     {
                         float lx = tx + d.Indent * Z(18);
-                        float cy = ly + (lineH - Z(4)) / 2f;
+                        float cy = ly + (lineH - Z(8)) / 2f;
                         if (d.Icon != Glyph.None)
                         {
                             // kleiner farbiger Kreis mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
