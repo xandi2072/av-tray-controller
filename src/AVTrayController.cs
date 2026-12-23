@@ -6111,13 +6111,57 @@ namespace AVTrayController
 
         // Gewählte Farbe an die Taskleiste anpassen, damit sie lesbar bleibt: auf dunkler Taskleiste mindestens
         // mittelhell, auf heller höchstens dunkel (gemessen an der wahrgenommenen Helligkeit)
+        static float Lum(Color c) { return (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f; }
+
+        // Farbe für die Taskleiste lesbar machen. Dunkle Taskleiste: zu dunkle Farben aufhellen – über die Helligkeit
+        // im Farbkreis (HSL), Sättigung bleibt. Vorher wurde mit Weiß gemischt, dabei wurde z. B. Dunkelrot (#A51818)
+        // zu blassem Rosa (#C46C6C) – gewählt und angezeigt sahen ganz verschieden aus. Ziel jetzt 0,30 statt 0,50.
         static Color Adapt(Color c, bool dark)
         {
-            float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
-            if (dark && lum < 0.50f) return Palette.Mix(c, Color.White, (0.50f - lum) / (1f - lum));
+            float lum = Lum(c);
+            // Windows-Akzentfarbe wie bisher (mit Weiß aufhellen bis 0,50) – so gefällt sie, und Windows macht es ähnlich
+            if (dark && TrayIcons.ColorSetting == TrayIcons.ColorAccent)
+                return lum < 0.50f ? Palette.Mix(c, Color.White, (0.50f - lum) / (1f - lum)) : c;
+            if (dark && lum < 0.30f)
+            {
+                float h, sat, l;
+                ToHsl(c, out h, out sat, out l);
+                float lo = l, hi = 1f;
+                for (int i = 0; i < 16; i++)   // kleinste Helligkeit, die das Ziel erreicht
+                {
+                    float mid = (lo + hi) / 2f;
+                    if (Lum(FromHsl(h, sat, mid)) < 0.30f) lo = mid; else hi = mid;
+                }
+                return FromHsl(h, sat, hi);
+            }
             if (!dark && lum > 0.25f) return Palette.Mix(c, Color.Black, 1f - 0.25f / lum);
             return c;
         }
+
+        static void ToHsl(Color c, out float h, out float s, out float l)
+        {
+            float r = c.R / 255f, g = c.G / 255f, b = c.B / 255f;
+            float max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+            l = (max + min) / 2f;
+            if (max == min) { h = 0; s = 0; return; }
+            float d = max - min;
+            s = l > 0.5f ? d / (2f - max - min) : d / (max + min);
+            if (max == r) h = (g - b) / d + (g < b ? 6 : 0);
+            else if (max == g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h *= 60f;
+        }
+
+        static Color FromHsl(float h, float s, float l)
+        {
+            float c = (1 - Math.Abs(2 * l - 1)) * s, x = c * (1 - Math.Abs(h / 60f % 2 - 1)), m = l - c / 2;
+            float r = 0, g = 0, b = 0;
+            if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+            else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+            return Color.FromArgb(Clamp((r + m) * 255), Clamp((g + m) * 255), Clamp((b + m) * 255));
+        }
+
+        static int Clamp(float v) { return Math.Max(0, Math.Min(255, (int)Math.Round(v))); }
 
         // Farbe je Zeile (t = 0 oben … 1 unten) nach gewähltem Effekt.
         // Glanz nur auf dunkler Taskleiste – auf heller wirkt hell auf hell blass und fransig, dort ruhiger Verlauf.
