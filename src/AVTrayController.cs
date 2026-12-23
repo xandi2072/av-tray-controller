@@ -2984,7 +2984,22 @@ namespace AVTrayController
             // Anleitung "Symbole in die Taskleiste holen" (lässt sich dort auch mit "Nicht mehr anzeigen" abschalten)
             var trayHint = new ToggleSwitch { Text = L.T("settings.trayHint"), Checked = !TrayIcons.HintDisabled, Location = new Point(16, y + 4), Width = W - 32 };
             p.Controls.Add(trayHint);
-            trayHint.CheckedChanged += (s, e) => TrayIcons.HintDisabled = !trayHint.Checked;
+            bool hintSync = false;
+            trayHint.CheckedChanged += (s, e) =>
+            {
+                if (hintSync) return;
+                TrayIcons.HintDisabled = !trayHint.Checked;
+                if (!trayHint.Checked) return;
+                // beim Einschalten die Anleitung gleich zeigen (rechts unten), damit man sieht, worum es geht
+                BeginInvoke((Action)(() =>
+                {
+                    using (var f = new TrayHintForm(true)) f.ShowDialog(this);
+                    hintSync = true;
+                    trayHint.Checked = !TrayIcons.HintDisabled;   // dort "Nicht mehr anzeigen" angehakt: Schalter wieder aus
+                    trayHint.Invalidate();
+                    hintSync = false;
+                }));
+            };
             y = AddHint(p, L.T("settings.trayHint.desc"), y + 36);
             foreach (var kv in switches)
             {
@@ -6369,7 +6384,10 @@ namespace AVTrayController
         readonly int[] stepH = new int[2];
         int noteH;
 
-        public TrayHintForm()
+        // fromSettings: aus den Einstellungen geöffnet – dann ohne Button "Einstellungen öffnen"
+        public TrayHintForm() : this(false) { }
+
+        public TrayHintForm(bool fromSettings)
         {
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -6406,7 +6424,7 @@ namespace AVTrayController
                 b.Width = Math.Max(110, Dpi.Logical(TextRenderer.MeasureText(b.Text, Font).Width) + 32);
             ok.Location = new Point(W - Pad - ok.Width, y);
             settings.Location = new Point(ok.Left - 8 - settings.Width, y);
-            Controls.Add(settings);
+            if (!fromSettings) Controls.Add(settings);
             Controls.Add(ok);
             AcceptButton = ok;
             CancelButton = ok;
