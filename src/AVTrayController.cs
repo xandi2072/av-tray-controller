@@ -3539,7 +3539,8 @@ namespace AVTrayController
                 Text = Summary(Bindings.Get(trigger))
             };
             parent.Controls.Add(summary);
-            var edit = new ModernButton { Text = L.T("settings.edit"), Location = new Point(W - 16 - 140, y + 6), Width = 140 };
+            // Button-Text auf der Grundlinie der Befehls-Zusammenfassung (gemessen: lag 8 px höher)
+            var edit = new ModernButton { Text = L.T("settings.edit"), Location = new Point(W - 16 - 140, y + 14), Width = 140 };
             edit.Click += (s, e) =>
             {
                 var result = CommandListDialog.Edit(this, title, Bindings.Get(trigger));
