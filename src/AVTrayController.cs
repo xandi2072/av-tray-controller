@@ -817,6 +817,13 @@ namespace AVTrayController
             set { Put("DeviceListsMenu", value ? "1" : "0"); }
         }
 
+        // Farben der Statusmeldungen: "traffic" = Ampel (grün/rot/blau), "icon" = wie die Tray-Symbole
+        public static bool OverlayIconColors
+        {
+            get { return Get("OverlayColors", "traffic") == "icon"; }
+            set { Put("OverlayColors", value ? "icon" : "traffic"); }
+        }
+
         public static bool OverlayDetails
         {
             get { return Get("OverlayDetails", "0") == "1"; }
@@ -3052,6 +3059,7 @@ namespace AVTrayController
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
         readonly ModernButton tabGeneral, tabIcons, tabMessages, tabSets;
+        Action refreshMessageColors;   // Text "(Akzentfarbe)/(eigene Farbe)" – kann sich auf der Taskleisten-Seite ändern
         readonly Font bold;
 
         // onLanguageChanged: nach Sprachwechsel; onStyleChanged: Rechtsklick-Stil geändert;
@@ -3338,8 +3346,17 @@ namespace AVTrayController
             p.Controls.AddRange(new Control[] { position, overlaySize, duration });
             gy += 140;
             p.Controls.Add(SubLabel(L.T("settings.overlay.details"), 16, gy));
-            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(16, gy + 26), Width = W - 32 };
+            var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(16, gy + 26), Width = Col };
             p.Controls.Add(details);
+            // rechts daneben: Farben (Ampel oder wie die Tray-Symbole – in Klammern, welche Farbe gerade gilt)
+            p.Controls.Add(SubLabel(L.T("settings.overlay.colors"), Col2, gy));
+            var msgColors = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
+            p.Controls.Add(msgColors);
+            refreshMessageColors = () => msgColors.SetItems(new[] { L.T("settings.overlay.colors.traffic"),
+                L.T("settings.overlay.colors.icon", L.T(TrayIcons.Colored && TrayIcons.ColorSetting != TrayIcons.ColorAccent ? "settings.overlay.colors.custom" : "settings.overlay.colors.accent")) },
+                Settings.OverlayIconColors ? 1 : 0);
+            refreshMessageColors();
+            msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayIconColors = msgColors.SelectedIndex == 1; previewOverlay(); };
             gy += 66;
             gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
 
@@ -3493,6 +3510,7 @@ namespace AVTrayController
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
             pageMessages.Visible = i == 2;
+            if (i == 2 && refreshMessageColors != null) refreshMessageColors();
             pageSets.Visible = i == 3;
             tabGeneral.Primary = i == 0;
             tabIcons.Primary = i == 1;
@@ -7132,6 +7150,10 @@ namespace AVTrayController
         static readonly Color Green = Color.FromArgb(46, 160, 67);
         static readonly Color Blue = Color.FromArgb(56, 132, 255);
         static readonly Color Orange = Color.FromArgb(230, 140, 20);
+        // "wird gerade benutzt": eigenes Rot (unsichtbar anders), damit es bei "Wie die Tray-Symbole" rot bleibt
+        static readonly Color LiveRed = Color.FromArgb(208, 34, 46);
+        // "aus" bei "Wie die Tray-Symbole" – bewusst nicht Color.Gray (das bedeutet "gedämpft": kein Gerät/übersprungen)
+        static readonly Color OffGray = Color.FromArgb(118, 118, 118);
 
         readonly Dictionary<string, NotifyIcon> icons = new Dictionary<string, NotifyIcon>();   // Reihenfolge: Mikro, Ton, Kamera
         bool liveMic, liveCam;          // roter Punkt (Live-Warnung an und gerade in Benutzung)
@@ -7287,8 +7309,8 @@ namespace AVTrayController
                 if (messages && liveChecked)
                 {
                     var notes = new List<Note>();
-                    if (camNow && !rawCam) notes.Add(new Note(L.T("note.camInUse"), Red, false, Glyph.Camera, true));
-                    if (micNow && !rawMic) notes.Add(new Note(L.T("note.micInUse"), Red, false, Glyph.Mic, true));
+                    if (camNow && !rawCam) notes.Add(new Note(L.T("note.camInUse"), LiveRed, false, Glyph.Camera, true));
+                    if (micNow && !rawMic) notes.Add(new Note(L.T("note.micInUse"), LiveRed, false, Glyph.Mic, true));
                     if (notes.Count > 0) ShowSummary(notes);
                 }
                 if (micNow != rawMic || camNow != rawCam) appTipTime = DateTime.MinValue;   // Tooltip sofort neu
@@ -7876,9 +7898,39 @@ namespace AVTrayController
             return lines;
         }
 
+        // Farbe der Tray-Symbole für die Meldungen: farbiger Stil = Symbolfarbe, sonst Windows-Akzentfarbe;
+        // zu helle Farben abdunkeln, damit das weiße Symbol im Kreis lesbar bleibt
+        static Color MessageIconColor()
+        {
+            Color c = TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false);
+            float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
+            return lum > 0.55f ? Palette.Mix(c, Color.Black, 1f - 0.55f / lum) : c;
+        }
+
+        // "Wie die Tray-Symbole": an (grün) und Gerät/Wert (blau) in der Symbolfarbe, aus (rot) grau;
+        // Hinweise (orange), "wird benutzt" (LiveRed) und gedämpfte Zeilen bleiben
+        static Color MapColor(Color c, Color icon)
+        {
+            if (c == Green || c == Blue) return icon;
+            if (c == Red) return OffGray;
+            return c;
+        }
+
+        static void ApplyMessageColors(List<Note> notes)
+        {
+            if (!Settings.OverlayIconColors) return;
+            Color icon = MessageIconColor();
+            foreach (var n in notes)
+            {
+                n.Color = MapColor(n.Color, icon);
+                if (n.Details != null) foreach (var d in n.Details) d.Color = MapColor(d.Color, icon);
+            }
+        }
+
         void ShowSummary(List<Note> notes)
         {
             if (notes.Count == 0 || !Settings.ShowOverlay) return;
+            ApplyMessageColors(notes);
             bool detailed = Settings.OverlayDetails;
             string text;
             List<OverlayLine> details = null;
@@ -7910,7 +7962,7 @@ namespace AVTrayController
                 {
                     Color first = notes[0].Color;
                     Glyph firstIcon = notes[0].Icon;
-                    color = notes.TrueForAll(n => n.Color == first) ? first : Blue;
+                    color = notes.TrueForAll(n => n.Color == first) ? first : Settings.OverlayIconColors ? MessageIconColor() : Blue;
                     icon = notes.TrueForAll(n => n.Icon == firstIcon) ? firstIcon : Glyph.Power;
                     active = notes.TrueForAll(n => n.Active);
                 }
