@@ -7930,6 +7930,15 @@ namespace AVTrayController
             Theme.StyleDropDown(menu);
             UpdateMenuTexts();
             trayMenu = menu;
+            // WinForms öffnet das Menü an der Maus und hält es nur im Bildschirm – es ragte dann in die Taskleiste.
+            // Wie bei Windows-Tray-Menüs: immer innerhalb des Arbeitsbereichs (über der Taskleiste)
+            menu.Opened += (s, e) =>
+            {
+                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+                int x = Math.Max(area.Left, Math.Min(menu.Left, area.Right - menu.Width));
+                int y = Math.Max(area.Top, Math.Min(menu.Top, area.Bottom - menu.Height));
+                if (x != menu.Left || y != menu.Top) menu.Location = new Point(x, y);
+            };
             // Klick auf einen Schalter: Menü bleibt offen, erst ein Klick woanders schließt es
             bool keepOpen = false;
             menu.ItemClicked += (s, e) => keepOpen = ModernRenderer.SwitchTag.Equals(e.ClickedItem.Tag);
