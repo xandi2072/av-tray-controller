@@ -2255,6 +2255,43 @@ namespace AVTrayController
         }
     }
 
+    // Link in Akzentfarbe, beim Überfahren unterstrichen; öffnet im Standardbrowser
+    class LinkText : Control
+    {
+        public string Url;
+        bool hover;
+
+        public LinkText()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            try
+            {
+                // Läuft die App mit Admin-Rechten, würde der Browser sonst ebenfalls mit Admin-Rechten starten –
+                // über explorer.exe öffnet ihn die normale Windows-Sitzung
+                if (Elevation.IsElevated) Process.Start("explorer.exe", "\"" + Url + "\"");
+                else Process.Start(Url);
+            }
+            catch (Exception) { }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Palette.PrepareBackground(this, e.Graphics);
+            using (var f = new Font(Font, hover ? FontStyle.Underline : FontStyle.Regular))
+                TextRenderer.DrawText(e.Graphics, Text, f, ClientRectangle, Palette.Accent,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
     // Kleines Zustands-Abzeichen: farbiger Punkt + kurzer Text auf leicht abgesetzter, runder Fläche
     class StatusBadge : Control
     {
@@ -7007,6 +7044,7 @@ namespace AVTrayController
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
         const int W = 400, Pad = 24, IconSize = 64;
+        public const string ProjectUrl = "https://github.com/xandi2072/av-tray-controller";
         readonly Font titleFont, smallFont;
         readonly Bitmap logo;
         readonly string version, desc, copyright, license;
@@ -7030,7 +7068,11 @@ namespace AVTrayController
             descY = Pad + IconSize + 18;
             descH = Dpi.Logical(TextRenderer.MeasureText(desc, Font, new Size(Dpi.S(textW), 0), TextFormatFlags.WordBreak).Height);
             copyY = descY + descH + 14;
-            int y = copyY + 2 * 20 + 22;
+            // Projektseite (neue Versionen, Quellcode, Fehler melden) – dritte Zeile unter Copyright und Lizenz
+            var link = new LinkText { Text = ProjectUrl.Replace("https://", ""), Url = ProjectUrl, Font = smallFont, Location = new Point(Pad, copyY + 40) };
+            link.Size = new Size(Dpi.Logical(TextRenderer.MeasureText(link.Text, smallFont).Width) + 4, 20);
+            Controls.Add(link);
+            int y = copyY + 3 * 20 + 22;
 
             var ok = new ModernButton { Text = L.T("common.ok"), Primary = true, DialogResult = DialogResult.OK };
             var lic = new ModernButton { Text = L.T("about.showLicense") };
