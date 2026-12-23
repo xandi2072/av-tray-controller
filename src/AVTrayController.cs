@@ -4950,12 +4950,13 @@ namespace AVTrayController
             using (var detailFont = new Font("Segoe UI", 11.5f * scale))
             {
             SizeF ts;
+            int maxTextW = Math.Min(Z(440), Screen.PrimaryScreen.WorkingArea.Width / 2);   // längere Überschriften brechen um
             float lineH = 0, textW;
             using (var tmp = new Bitmap(1, 1))
             using (var g = Graphics.FromImage(tmp))
             {
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;   // am Pixelraster ausgerichtet: bei 100 % deutlich schärfer
-                ts = g.MeasureString(text, font);
+                ts = g.MeasureString(text, font, maxTextW);   // zu lange Texte umbrechen statt quer über den Bildschirm
                 textW = ts.Width;
                 if (details != null)
                 {
@@ -5010,7 +5011,7 @@ namespace AVTrayController
 
                 float tx = circ.Right + Z(14);
                 using (var b = new SolidBrush(fore))
-                    g.DrawString(text, font, b, tx, textTop);
+                    g.DrawString(text, font, b, new RectangleF(tx, textTop, (float)Math.Ceiling(ts.Width) + 1, (float)Math.Ceiling(ts.Height) + 1));
                 if (details != null)
                 {
                     float ly = ShadowSize + headH - Z(10);
@@ -8202,7 +8203,7 @@ namespace AVTrayController
         Note UseDevice(EDataFlow flow, Command c)
         {
             if (!Audio.List(flow).Exists(d => d.Id == c.Arg))
-                return new Note(L.T("note.notConnected", c.ArgName), Orange, true);
+                return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true);
             Audio.SetDefault(c.Arg);
             return new Note(DeviceNote(flow, c.ArgName), Blue, false, FlowGlyph(flow), true);
         }
@@ -8238,7 +8239,7 @@ namespace AVTrayController
             Camera.SetPrivacy(true);
             var cams = Cameras.List();
             var target = cams.Find(x => x.Id == c.Arg);
-            if (target == null) { Camera.SetPrivacy(privacyBefore); return new Note(L.T("note.notConnected", c.ArgName), Orange, true); }
+            if (target == null) { Camera.SetPrivacy(privacyBefore); return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true); }
             var active = Cameras.ActiveSingle(cams);
             bool alreadyOnly = (active != null && active.Id == target.Id) || (cams.Count == 1 && target.Enabled);
             if (alreadyOnly || Cameras.ActivateOnly(target.Id, cams))
@@ -8264,7 +8265,9 @@ namespace AVTrayController
             var warnings = sub.FindAll(n => n.Warn);
             var note = warnings.Count == 0
                 ? new Note(L.T("note.set", p.Name), Blue, false, Glyph.Set, true)
-                : new Note(L.T("note.setWarn", p.Name, string.Join(", ", warnings.ConvertAll(n => n.Text).ToArray())), Orange, true);
+                // ein Hinweis: direkt in der Meldung; mehrere: nur "mit Hinweisen" (sonst wird die Zeile endlos lang –
+                // die Einzelheiten zeigt die ausführliche Anzeige)
+                : new Note(warnings.Count == 1 ? L.T("note.setWarn", p.Name, warnings[0].Text) : L.T("note.setWarnShort", p.Name), Orange, true);
             note.Details = DetailLines(sub);
             // ausführlich stehen die Hinweise schon in den Zeilen darunter – Überschrift kurz halten
             if (warnings.Count > 0) note.DetailTitle = L.T("note.setWarnShort", p.Name);
