@@ -1276,8 +1276,27 @@ namespace AVTrayController
         // derselbe Eintrag wurde erneut gewählt (z. B. "Eigene Farbe…" nochmal, um die Farbe zu ändern)
         public event EventHandler Reselected;
         public bool DroppedDown { get; private set; }
+        // optional: Farbfelder vor dem Text je Eintrag (z. B. Farben der Statusmeldungen)
+        public Func<int, Color[]> Swatches;
 
         public ModernDropDown() { Size = new Size(328, 32); }
+
+        // kleine runde Farbfelder nebeneinander; Rückgabe: Breite in Pixeln (inkl. Abstand zum Text)
+        public static int DrawSwatches(Graphics g, Color[] cols, float x, float cy)
+        {
+            if (cols == null || cols.Length == 0) return 0;
+            float u = Dpi.F, d = 12 * u, gap = 4 * u;
+            var old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            for (int i = 0; i < cols.Length; i++)
+            {
+                var r = new RectangleF(x + i * (d + gap), cy - d / 2f, d, d);
+                using (var b = new SolidBrush(cols[i])) g.FillEllipse(b, r);
+                using (var pen = new Pen(Color.FromArgb(Palette.Dark ? 50 : 35, Palette.Dark ? Color.White : Color.Black))) g.DrawEllipse(pen, r);
+            }
+            g.SmoothingMode = old;
+            return (int)Math.Ceiling(cols.Length * (d + gap) + 4 * u);
+        }
 
         public int SelectedIndex
         {
@@ -1324,7 +1343,7 @@ namespace AVTrayController
         void ShowList()
         {
             if (!Enabled || items.Count == 0 || DroppedDown) return;
-            var list = new ChoiceList(items, selected, Width);
+            var list = new ChoiceList(items, selected, Width) { Swatches = Swatches };
             var host = new ToolStripControlHost(list) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = list.Size };
             var popup = new ToolStripDropDown { Padding = Padding.Empty, DropShadowEnabled = true };
             popup.Items.Add(host);
@@ -1360,7 +1379,8 @@ namespace AVTrayController
             }
             string text = selected >= 0 && selected < items.Count ? items[selected] : "";
             Color fore = Enabled ? Palette.Fore : Palette.Disabled;
-            TextRenderer.DrawText(g, text, Font, new Rectangle(Dpi.S(11), 0, Width - Dpi.S(44), Height), fore,
+            int sw = Swatches != null && selected >= 0 ? DrawSwatches(g, Swatches(selected), Dpi.S(12), Height / 2f) : 0;
+            TextRenderer.DrawText(g, text, Font, new Rectangle(Dpi.S(11) + sw, 0, Width - Dpi.S(44) - sw, Height), fore,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             // Pfeil
             float u = Dpi.F, cx = Width - 18 * u, cy = Height / 2f;
@@ -1376,6 +1396,8 @@ namespace AVTrayController
         int selected, hot = -1, offset;
         readonly int itemH, pad, visible;
         public event Action<int> Chosen;
+
+        public Func<int, Color[]> Swatches;
 
         public ChoiceList(List<string> items, int selected, int width)
         {
@@ -1444,8 +1466,9 @@ namespace AVTrayController
                     using (var path = Palette.Round(new RectangleF(r.X + 5 * u, r.Y + (r.Height - h) / 2, 3 * u, h), 1.5f * u))
                     using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, path);
                 }
-                // Text mit Abstand zum Akzentstrich
-                TextRenderer.DrawText(g, items[i], Font, new Rectangle(Dpi.S(16), r.Y, Width - Dpi.S(28), r.Height),
+                // Text mit Abstand zum Akzentstrich, davor ggf. Farbfelder
+                int sw = Swatches != null ? ModernDropDown.DrawSwatches(g, Swatches(i), Dpi.S(17), r.Y + r.Height / 2f) : 0;
+                TextRenderer.DrawText(g, items[i], Font, new Rectangle(Dpi.S(16) + sw, r.Y, Width - Dpi.S(28) - sw, r.Height),
                     Palette.Fore, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
@@ -3439,6 +3462,13 @@ namespace AVTrayController
             msgColors.SetItems(Array.ConvertAll(Settings.OverlayColorModes, k => L.T("settings.overlay.colors." + k)),
                 Array.IndexOf(Settings.OverlayColorModes, Settings.OverlayColors));
             msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayColors = Settings.OverlayColorModes[msgColors.SelectedIndex]; previewOverlay(); };
+            // Farbfelder: Akzentfarbe, Farbe der Tray-Symbole (bei "Windows (schlicht)" ebenfalls Akzent), Ampel grün/rot/blau
+            msgColors.Swatches = i =>
+            {
+                string m = Settings.OverlayColorModes[i];
+                if (m == "traffic") return new[] { Color.FromArgb(46, 160, 67), Color.FromArgb(207, 34, 46), Color.FromArgb(56, 132, 255) };
+                return new[] { m == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false) };
+            };
             gy += 76;   // (Erklärsatz zu "Ausführlich" weggelassen – die Vorschau zeigt es)
 
             Separator(p, gy - 8);
