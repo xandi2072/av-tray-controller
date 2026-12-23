@@ -6593,12 +6593,14 @@ namespace AVTrayController
         // Reihenfolge überall gleich: Kamera, Ton/Wiedergabe, Mikrofon
         public static readonly string[] All = { App, Cam, Sound, Mic };
         public static readonly string[] Devices = { Cam, Sound, Mic };
+        // Voreinstellung: nur das App-Symbol, Geräte-Symbole blendet man bei Bedarf ein (Andi, 23.12.2026)
+        const string DefaultIcons = "";
 
         public static List<string> Enabled
         {
             get
             {
-                string v = "," + Settings.Get("TrayIcons", Mic + "," + Cam) + ",";
+                string v = "," + Settings.Get("TrayIcons", DefaultIcons) + ",";
                 var list = new List<string> { App };
                 foreach (var k in Devices)
                     if (v.Contains("," + k + ",") && (k != Cam || Settings.CameraControl)) list.Add(k);
@@ -6608,7 +6610,7 @@ namespace AVTrayController
             {
                 var list = value.FindAll(k => k != App);
                 // Kamerasteuerung aus: bisherige Wahl für das Kamera-Symbol behalten
-                if (!Settings.CameraControl && ("," + Settings.Get("TrayIcons", Mic + "," + Cam) + ",").Contains("," + Cam + ",") && !list.Contains(Cam))
+                if (!Settings.CameraControl && ("," + Settings.Get("TrayIcons", DefaultIcons) + ",").Contains("," + Cam + ",") && !list.Contains(Cam))
                     list.Add(Cam);
                 Settings.Put("TrayIcons", string.Join(",", list.ToArray()));
             }

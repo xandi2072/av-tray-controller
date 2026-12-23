@@ -46,4 +46,4 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Deutsch und Englisch über Sprachdateien (`lang/*.lang`), weitere Sprachen ohne Neubau möglich
 - Autostart, Installer (pro Benutzer, ohne Admin-Rechte), Fenster „Über AV Tray Controller“ mit Lizenz und Link zur Projektseite; kein doppelter Start beim Anmelden (Admin-Start ersetzt den normalen Autostart, Autostart-Starts beenden sich still, falls das Programm schon läuft)
 - Automatische Übernahme der Einstellungen aus MicMute/AVC
-- Voreinstellungen: Rechtsklick öffnet das kompakte Menü, Meldungen oben Mitte, 3 Sekunden, in Windows-Akzentfarbe; Installer und App in der Windows-Sprache (Deutsch, sonst Englisch)
+- Voreinstellungen: nur das App-Symbol sichtbar (Geräte-Symbole einblendbar), Rechtsklick öffnet das kompakte Menü, Meldungen oben Mitte, 3 Sekunden, in Windows-Akzentfarbe; Installer und App in der Windows-Sprache (Deutsch, sonst Englisch)
