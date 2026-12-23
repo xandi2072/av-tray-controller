@@ -4984,7 +4984,8 @@ namespace AVTrayController
             int headH = Math.Max(circle + 2 * inset, (int)Math.Ceiling(textBlockH) + 2 * Z(14));
             // Zeilen beginnen auf Höhe der Feld-Unterkante; unten etwa so viel Rand wie seitlich (4 px Zeilenluft + 10)
             int cardH = details == null ? headH : headH - inset + (int)Math.Ceiling(details.Count * lineH) + Z(10);
-            int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
+            // rechts etwa so viel Rand wie links ums Feld (MeasureString rechnet hinten noch ein paar Pixel Luft mit ein)
+            int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(13);
             // Detailzeilen als Block mittig unter dem Kopf (Zeilen untereinander linksbündig)
             if (details != null) cardW = Math.Max(cardW, (int)Math.Ceiling(blockW) + 2 * Z(22));
             float blockX = ShadowSize + (float)Math.Round((cardW - blockW) / 2f);
