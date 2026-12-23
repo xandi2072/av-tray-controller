@@ -64,7 +64,7 @@ Rechtsklick → **Einstellungen…**
 | Darstellung | wie Windows, hell, dunkel |
 | Start | mit Windows starten |
 | Tastenkürzel | Befehle für Strg+Alt+M |
-| Kameras | Kameras über AV Tray steuern · mit Admin-Rechten starten (Kamera ohne Rückfrage) · Anzeige, ob die App gerade mit Admin-Rechten läuft |
+| Kameras | Kameras über AV Tray steuern (Windows fragt bei Kamera-Befehlen nach) · mit Admin-Rechten starten (ohne Rückfrage) · Anzeige, ob die App gerade mit Admin-Rechten läuft |
 
 **Taskleiste**
 
