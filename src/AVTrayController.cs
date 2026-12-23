@@ -2255,6 +2255,37 @@ namespace AVTrayController
         }
     }
 
+    // Kleines Zustands-Abzeichen: farbiger Punkt + kurzer Text auf leicht abgesetzter, runder Fläche
+    class StatusBadge : Control
+    {
+        public Color Dot = Color.Gray;
+
+        public StatusBadge()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F;
+            string text = Text;
+            int tw = TextRenderer.MeasureText(g, text, Font, Size, TextFormatFlags.NoPadding).Width;
+            float w = Math.Min(Width - 1, tw + 34 * u);
+            var r = new RectangleF(Width - 1 - w + 0.5f, 0.5f, w, Height - 1);   // rechtsbündig
+            using (var p = Palette.Round(r, (Height - 1) / 2f))
+            {
+                using (var b = new SolidBrush(Palette.Surface)) g.FillPath(b, p);
+                using (var pen = new Pen(Palette.Border)) g.DrawPath(pen, p);
+            }
+            float d = 8 * u;
+            using (var b = new SolidBrush(Dot)) g.FillEllipse(b, r.X + 12 * u, (Height - d) / 2f, d, d);
+            TextRenderer.DrawText(g, text, Font, new Rectangle((int)(r.X + 26 * u), 0, (int)(w - 26 * u), Height), Palette.Fore,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+        }
+    }
+
     // Auswahlknopf (Windows-11-Stil); Gruppenlogik macht der Aufrufer
     class ModernRadio : ModernControl
     {
@@ -3153,15 +3184,26 @@ namespace AVTrayController
             // Kameras: Steuerung an/aus (braucht Admin-Rechte); Admin-Start gehört nur hierher
             Separator(p, gy - 10);
             p.Controls.Add(Header(L.T("settings.cameras"), 16, gy));
+            // Steuerung an/aus, direkt darunter (eingerückt auf Höhe des Schaltertexts) was "aus" bedeutet;
+            // dann Admin-Start mit Zustand als Abzeichen rechts: läuft diese Instanz gerade mit Admin-Rechten?
             var camControl = new ToggleSwitch { Text = L.T("settings.cameras.control"), Checked = Settings.CameraControl, Location = new Point(16, gy + 30), Width = W - 32 };
-            var admin = new ToggleSwitch { Text = L.T("menu.adminStart"), Checked = adminEnabled(), Location = new Point(16, gy + 62), Width = W - 32 };
             p.Controls.Add(camControl);
+            gy = AddHint(p, L.T("settings.cameras.hint"), gy + 56, 16 + 54) + 12;
+            const int BadgeW = 150;
+            var admin = new ToggleSwitch { Text = L.T("menu.adminStart"), Checked = adminEnabled(), Location = new Point(16, gy), Width = W - 32 - BadgeW - 8 };
             p.Controls.Add(admin);
-            // Zeigt, ob diese Instanz gerade mit Admin-Rechten läuft (nur dann Kamera-Befehle ohne UAC-Abfrage)
-            gy = AddHint(p, L.T(Elevation.IsElevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") +
-                            (AdminAutostart.RelaunchProblem != null ? "\n" + AdminAutostart.RelaunchProblem : "") + "\n" +
-                            L.T("settings.cameras.hint"), gy + 98);
-            p.Height = gy + 8;
+            bool elevated = Elevation.IsElevated;
+            var badge = new StatusBadge
+            {
+                Text = L.T(elevated ? "settings.cameras.badgeAdmin" : "settings.cameras.badgeNoAdmin"),
+                Dot = elevated ? Color.FromArgb(46, 160, 67) : Color.FromArgb(230, 140, 20),
+                Location = new Point(W - 16 - BadgeW, gy - 2), Size = new Size(BadgeW, 28)
+            };
+            p.Controls.Add(badge);
+            new ToolTip().SetToolTip(badge, L.T(elevated ? "settings.cameras.elevated" : "settings.cameras.notElevated") +
+                (AdminAutostart.RelaunchProblem != null ? "\n" + AdminAutostart.RelaunchProblem : ""));
+            gy += 24;
+            p.Height = gy + 16;
 
             // ---------- Seite "Taskleiste": Symbole + Linksklick, Rechtsklick, Geräteauswahl, Symbolstil, Live-Punkt ----------
             p = pageIcons;
@@ -3496,6 +3538,13 @@ namespace AVTrayController
         }
 
         // Erklärtext in gedämpfter Farbe über die volle Breite; Rückgabe: y unter dem Text
+        int AddHint(Control parent, string text, int y, int x)
+        {
+            int h = Dpi.Logical(TextRenderer.MeasureText(text, Font, new Size(Dpi.S(W - 16 - x), 0), TextFormatFlags.WordBreak).Height);
+            parent.Controls.Add(new Label { Text = text, Tag = "dim", AutoSize = false, UseMnemonic = false, Location = new Point(x, y), Size = new Size(W - 16 - x, h + 4) });
+            return y + h + 4;
+        }
+
         int AddHint(Control parent, string text, int y)
         {
             int h = Dpi.Logical(TextRenderer.MeasureText(text, Font, new Size(Dpi.S(W - 32), 0), TextFormatFlags.WordBreak).Height);
