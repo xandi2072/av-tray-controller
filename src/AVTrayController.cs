@@ -4974,7 +4974,14 @@ namespace AVTrayController
                 if (barHead)
                 {
                     var typo = StringFormat.GenericTypographic;
-                    if (barLabel != null) barLabelW = g.MeasureString(barLabel + " ", font, PointF.Empty, typo).Width;
+                    // GenericTypographic schneidet Leerzeichen am Ende ab – daher mit MeasureTrailingSpaces messen,
+                    // sonst klebt der Name am Doppelpunkt ("Set:Example")
+                    if (barLabel != null)
+                        using (var withSpace = (StringFormat)typo.Clone())
+                        {
+                            withSpace.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+                            barLabelW = g.MeasureString(barLabel + " ", font, PointF.Empty, withSpace).Width;
+                        }
                     barTextW = barLabelW + g.MeasureString(barValue, barLabel != null ? fontRegular : font, PointF.Empty, typo).Width;
                     ts = g.MeasureString(text, font);
                 }
