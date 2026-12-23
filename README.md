@@ -27,28 +27,30 @@
 
 ## Screenshots
 
+Hell oder dunkel – je nach Darstellung von GitHub.
+
 <p align="center">
-  <img src="docs/screenshots/panel.png" width="398" alt="Schnelleinstellungen-Panel">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panel.png"><img src="docs/screenshots/panel-light.png" width="398" alt="Schnelleinstellungen-Panel"></picture>
   &nbsp;
-  <img src="docs/screenshots/menu.png" width="493" alt="Kompaktes Menü">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu.png"><img src="docs/screenshots/menu-light.png" width="493" alt="Kompaktes Menü"></picture>
 </p>
 <p align="center"><em>Schnelleinstellungen-Panel und kompaktes Menü (Rechtsklick aufs App-Symbol)</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/message-short.png" width="263" alt="Statusmeldung">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/message-short.png"><img src="docs/screenshots/message-short-light.png" width="263" alt="Statusmeldung"></picture>
   &nbsp;
-  <img src="docs/screenshots/message-in-use.png" width="260" alt="Meldung bei Kamera-Nutzung">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/message-in-use.png"><img src="docs/screenshots/message-in-use-light.png" width="260" alt="Meldung bei Kamera-Nutzung"></picture>
   <br>
-  <img src="docs/screenshots/message-detailed.png" width="452" alt="Ausführliche Statusmeldung">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/message-detailed.png"><img src="docs/screenshots/message-detailed-light.png" width="452" alt="Ausführliche Statusmeldung"></picture>
 </p>
 <p align="center"><em>Statusmeldungen – kurz, bei Kamera-Nutzung und ausführlich mit jedem Schritt eines Sets</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/settings-general.png" width="321" alt="Einstellungen: Allgemein">
-  <img src="docs/screenshots/settings-taskbar.png" width="321" alt="Einstellungen: Taskleiste">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-general.png"><img src="docs/screenshots/settings-general-light.png" width="321" alt="Einstellungen: Allgemein"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-taskbar.png"><img src="docs/screenshots/settings-taskbar-light.png" width="321" alt="Einstellungen: Taskleiste"></picture>
   <br>
-  <img src="docs/screenshots/settings-notifications.png" width="321" alt="Einstellungen: Meldungen">
-  <img src="docs/screenshots/settings-sets.png" width="321" alt="Einstellungen: Sets">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-notifications.png"><img src="docs/screenshots/settings-notifications-light.png" width="321" alt="Einstellungen: Meldungen"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-sets.png"><img src="docs/screenshots/settings-sets-light.png" width="321" alt="Einstellungen: Sets"></picture>
 </p>
 <p align="center"><em>Einstellungen: Allgemein, Taskleiste, Meldungen, Sets</em></p>
 
