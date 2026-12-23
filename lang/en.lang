@@ -169,7 +169,6 @@ settings.overlay.colors.accent = accent colour
 settings.overlay.colors.custom = custom colour
 settings.overlay.details = Content
 settings.overlay.details.text = Detailed
-settings.overlay.details.hint = Detailed: for sets, every step gets its own line.
 settings.overlay.sample = Example
 
 # ---------- Window: Sets ----------

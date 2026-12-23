@@ -3357,8 +3357,7 @@ namespace AVTrayController
                 Settings.OverlayIconColors ? 1 : 0);
             refreshMessageColors();
             msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayIconColors = msgColors.SelectedIndex == 1; previewOverlay(); };
-            gy += 66;
-            gy = AddHint(p, L.T("settings.overlay.details.hint"), gy) + 16;
+            gy += 76;   // (Erklärsatz zu "Ausführlich" weggelassen – die Vorschau zeigt es)
 
             Separator(p, gy - 8);
             p.Controls.Add(Header(L.T("settings.messages.live"), 16, gy));

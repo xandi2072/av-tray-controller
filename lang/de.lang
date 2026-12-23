@@ -168,7 +168,6 @@ settings.overlay.colors.accent = Akzentfarbe
 settings.overlay.colors.custom = eigene Farbe
 settings.overlay.details = Inhalt
 settings.overlay.details.text = Ausführlich
-settings.overlay.details.hint = Ausführlich: Bei Sets steht jeder Schritt in einer eigenen Zeile.
 settings.overlay.sample = Beispiel
 
 # ---------- Fenster: Sets ----------
