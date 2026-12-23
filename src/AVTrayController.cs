@@ -6889,7 +6889,10 @@ namespace AVTrayController
             string glyph, face;
             float topOffset = 0;
             bool slash;
-            if (FluentIcons.Available)
+            // Taskleiste: zuerst die Windows-Symbolschrift (Segoe Fluent Icons) – dieselbe, mit der Windows WLAN, Lautsprecher und
+            // die Mikrofon-Anzeige zeichnet, mit Hinting auf ganze Pixel. Fluent UI System Icons haben kein Hinting und wirkten
+            // bei 100 % neben den Windows-Symbolen unsauber (Andi, 23.12.2026). Sie bleiben Ersatz, z. B. ohne Segoe-Schrift.
+            if (IconFont.Length == 0 && FluentIcons.Available)
             {
                 // Fluent UI System Icons in der Variante für diese Pixelgröße (16/20/24/32 … – auf das Raster abgestimmt);
                 // Ton: 0, 1 oder 2 Schallwellen je nach Lautstärke, stumm = durchgestrichen; Kamera aus = video_off
