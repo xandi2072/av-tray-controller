@@ -25,6 +25,33 @@
 - **Kamerasteuerung abschaltbar** – für Rechner ohne Admin-Rechte
 - **Deutsch und Englisch** – weitere Sprachen über einfache Sprachdateien
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/panel.png" width="398" alt="Schnelleinstellungen-Panel">
+  &nbsp;
+  <img src="docs/screenshots/menu.png" width="493" alt="Kompaktes Menü">
+</p>
+<p align="center"><em>Schnelleinstellungen-Panel und kompaktes Menü (Rechtsklick aufs App-Symbol)</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/message-short.png" width="263" alt="Statusmeldung">
+  &nbsp;
+  <img src="docs/screenshots/message-in-use.png" width="260" alt="Meldung bei Kamera-Nutzung">
+  <br>
+  <img src="docs/screenshots/message-detailed.png" width="452" alt="Ausführliche Statusmeldung">
+</p>
+<p align="center"><em>Statusmeldungen – kurz, bei Kamera-Nutzung und ausführlich mit jedem Schritt eines Sets</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/settings-general.png" width="321" alt="Einstellungen: Allgemein">
+  <img src="docs/screenshots/settings-taskbar.png" width="321" alt="Einstellungen: Taskleiste">
+  <br>
+  <img src="docs/screenshots/settings-notifications.png" width="321" alt="Einstellungen: Meldungen">
+  <img src="docs/screenshots/settings-sets.png" width="321" alt="Einstellungen: Sets">
+</p>
+<p align="center"><em>Einstellungen: Allgemein, Taskleiste, Meldungen, Sets</em></p>
+
 ## Installation
 
 1. Unter [Releases](../../releases) die neueste `AVTrayController-Setup-x.y.z.exe` herunterladen.
