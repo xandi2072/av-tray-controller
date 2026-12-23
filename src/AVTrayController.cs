@@ -4976,7 +4976,9 @@ namespace AVTrayController
             // Feld ringsum mit gleichem Abstand zum Kartenrand (links = oben = unten, nach Andis Entwurf ~15 px)
             int circle = Z(44), inset = Z(15);
             // Überschrift + ggf. zweite Zeile als Block, senkrecht mittig neben dem Feld
-            float textBlockH = ts.Height + (sub != null ? Z(1) + ss.Height : 0);
+            // zweite Zeile etwas näher an die Überschrift (MeasureString rechnet oben/unten Luft mit ein – Andi: zu weit auseinander)
+            float subGap = -Z(4);
+            float textBlockH = ts.Height + (sub != null ? subGap + ss.Height : 0);
             // Kopf (Feld + Text) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
             // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
             int headH = Math.Max(circle + 2 * inset, (int)Math.Ceiling(textBlockH) + 2 * Z(14));
@@ -5028,7 +5030,7 @@ namespace AVTrayController
                     g.DrawString(text, font, b, new RectangleF(tx, textTop, (float)Math.Ceiling(ts.Width) + 1, (float)Math.Ceiling(ts.Height) + 1));
                 if (sub != null)
                     using (var b = new SolidBrush(foreDim))
-                        g.DrawString(sub, detailFont, b, new RectangleF(tx, textTop + ts.Height + Z(1), (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
+                        g.DrawString(sub, detailFont, b, new RectangleF(tx, textTop + ts.Height + subGap, (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
                 if (details != null)
                 {
                     float ly = ShadowSize + headH - inset;
