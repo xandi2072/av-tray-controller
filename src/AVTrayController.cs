@@ -4951,7 +4951,7 @@ namespace AVTrayController
             {
             SizeF ts;
             int maxTextW = Math.Min(Z(440), Screen.PrimaryScreen.WorkingArea.Width / 2);   // längere Überschriften brechen um
-            float lineH = 0, textW;
+            float lineH = 0, textW, blockW = 0;
             using (var tmp = new Bitmap(1, 1))
             using (var g = Graphics.FromImage(tmp))
             {
@@ -4962,7 +4962,7 @@ namespace AVTrayController
                 {
                     lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(27)) + Z(8);   // 8 px Luft zwischen den Zeilen   // Platz fürs Symbol + Luft
                     foreach (var d in details)
-                        textW = Math.Max(textW, d.Indent * Z(18) + Z(36) + g.MeasureString(d.Text, detailFont).Width);
+                        blockW = Math.Max(blockW, d.Indent * Z(18) + Z(36) + g.MeasureString(d.Text, detailFont).Width);
                 }
             }
             int radius = Z(14);
@@ -4972,6 +4972,9 @@ namespace AVTrayController
             int headH = Math.Max(Z(64), (int)Math.Ceiling(ts.Height) + Z(24));
             int cardH = details == null ? headH : headH - Z(10) + (int)Math.Ceiling(details.Count * lineH) + Z(5);   // unten gleich viel Rand wie vorher (Zeilenabstand ist in lineH)
             int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
+            // Detailzeilen als Block mittig unter dem Kopf (Zeilen untereinander linksbündig)
+            if (details != null) cardW = Math.Max(cardW, (int)Math.Ceiling(blockW) + 2 * Z(22));
+            float blockX = ShadowSize + (float)Math.Round((cardW - blockW) / 2f);
             int w = cardW + ShadowSize * 2, h = cardH + ShadowSize * 2;
 
             FreeBitmap();
@@ -5018,7 +5021,7 @@ namespace AVTrayController
                     float ds = Z(27), gs2 = Z(20);
                     foreach (var d in details)
                     {
-                        float lx = tx + d.Indent * Z(18);
+                        float lx = blockX + d.Indent * Z(18);
                         float cy = ly + (lineH - Z(8)) / 2f;
                         if (d.Icon != Glyph.None)
                         {
