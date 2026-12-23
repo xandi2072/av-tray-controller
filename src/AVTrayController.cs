@@ -4931,7 +4931,8 @@ namespace AVTrayController
 
         // Aufmerksamkeits-Effekte (Settings.OverlayEffect): fertige Karte ohne Feld + Feld als eigene Bilder, pro Bild
         // neu zusammengesetzt (verschoben, gedreht, Feld skaliert, Leuchtring dahinter). Fenster rundum um fxExt größer.
-        Bitmap cardBmp, tileBmp, glyphBmp;
+        Bitmap cardBmp;
+        Action<Graphics> fxSquare, fxGlyph;   // zeichnen Feld bzw. Symbol an ihrer Stelle in der Karte
         bool fxOn;
         string fxName;
         int fxExt;
@@ -5230,23 +5231,11 @@ namespace AVTrayController
                 fxName = EffectWanted(accent);
                 if (fxName != null)
                 {
-                    // Karte ohne Feld, Feld und Symbol als eigene Bilder (gleich groß, gleiche Lage) – so lassen sie sich
-                    // einzeln skalieren bzw. drehen
+                    // Karte ohne Feld als Bild; Feld und Symbol werden pro Bild als Vektor neu gezeichnet (skaliert/gedreht
+                    // per Transformation) – ein hochskaliertes Bild zitterte beim Pulsieren
                     cardBmp = (Bitmap)bmp.Clone();
-                    tileBmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                    glyphBmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                    using (var tileG = Graphics.FromImage(tileBmp))
-                    {
-                        tileG.SmoothingMode = SmoothingMode.AntiAlias;
-                        tileG.Clear(Color.Transparent);
-                        drawSquare(tileG);
-                    }
-                    using (var glyphG = Graphics.FromImage(glyphBmp))
-                    {
-                        glyphG.SmoothingMode = SmoothingMode.AntiAlias;
-                        glyphG.Clear(Color.Transparent);
-                        drawGlyph(glyphG);
-                    }
+                    fxSquare = drawSquare;
+                    fxGlyph = drawGlyph;
                     fxExt = Z(20);
                     fxSpread = Z(14);
                     fxRadius = radius;
@@ -5415,30 +5404,24 @@ namespace AVTrayController
                         g.FillPath(b, path);
                 }
                 g.DrawImage(cardBmp, new Rectangle(e, e, cw, ch));
-                if (sc == 1)
+                // Feld + Symbol in Kartenkoordinaten (um e versetzt); Puls = um die Feldmitte skaliert
+                g.PixelOffsetMode = PixelOffsetMode.Default;   // Vektoren wie beim normalen Zeichnen der Karte
+                g.TranslateTransform(e, e);
+                if (sc != 1)
                 {
-                    g.DrawImage(tileBmp, new Rectangle(e, e, cw, ch));
-                    if (glyphAng == 0) g.DrawImage(glyphBmp, new Rectangle(e, e, cw, ch));
-                    else
-                    {
-                        // nur das Symbol pendelt (um einen Punkt oben im Feld), das Feld bleibt ruhig
-                        var state = g.Save();
-                        float px = e + fxGlyphPivot.X, py = e + fxGlyphPivot.Y;
-                        g.TranslateTransform(px, py);
-                        g.RotateTransform(glyphAng);
-                        g.TranslateTransform(-px, -py);
-                        g.DrawImage(glyphBmp, new Rectangle(e, e, cw, ch));
-                        g.Restore(state);
-                    }
+                    g.TranslateTransform(fxTileCenter.X, fxTileCenter.Y);
+                    g.ScaleTransform(sc, sc);
+                    g.TranslateTransform(-fxTileCenter.X, -fxTileCenter.Y);
                 }
-                else
+                fxSquare(g);
+                if (glyphAng != 0)
                 {
-                    // Feld samt Symbol um die Feldmitte skalieren
-                    float tcx = e + fxTileCenter.X, tcy = e + fxTileCenter.Y;
-                    var dst = new RectangleF(tcx - (tcx - e) * sc, tcy - (tcy - e) * sc, cw * sc, ch * sc);
-                    g.DrawImage(tileBmp, dst);
-                    g.DrawImage(glyphBmp, dst);
+                    // nur das Symbol pendelt (um einen Punkt oben im Feld), das Feld bleibt ruhig
+                    g.TranslateTransform(fxGlyphPivot.X, fxGlyphPivot.Y);
+                    g.RotateTransform(glyphAng);
+                    g.TranslateTransform(-fxGlyphPivot.X, -fxGlyphPivot.Y);
                 }
+                fxGlyph(g);
                 SetFrame(fb);
             }
         }
@@ -5470,8 +5453,7 @@ namespace AVTrayController
         {
             fxOn = false;
             if (cardBmp != null) { cardBmp.Dispose(); cardBmp = null; }
-            if (tileBmp != null) { tileBmp.Dispose(); tileBmp = null; }
-            if (glyphBmp != null) { glyphBmp.Dispose(); glyphBmp = null; }
+            fxSquare = fxGlyph = null;
             if (memDc == IntPtr.Zero) return;
             SelectObject(memDc, oldBmp);
             DeleteObject(hBmp);
