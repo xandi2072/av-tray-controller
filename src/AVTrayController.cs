@@ -4654,7 +4654,7 @@ namespace AVTrayController
         // Schriftmaße: Raster 500 Einheiten, Windows-Oberlänge 545 – GDI/GDI+ setzen die Grundlinie dort
         const float EmUnits = 500f, WinAscent = 545f;
 
-        // Name:Größe=Codepunkt (aus FluentSystemIcons-Regular.json)
+        // Name:Größe=Codepunkt (aus FluentSystemIcons-Regular.json bzw. -Filled.json für "_filled")
         static readonly string[] Table = {
             "mic:16=E7F8,20=E7F9,24=E7FA,28=E7FB,32=E7FC,48=E7FD",
             "mic_off:12=F53F,16=F540,20=E7FE,24=F541,28=F542,32=E7FF,48=E800",
@@ -4667,7 +4667,9 @@ namespace AVTrayController
             "power:20=F60E,24=F60F,28=F610",
             "important:12=F49D,16=F49E,20=F49F,24=F4A0,28=F0A7D,32=F0444",
             "checkmark:12=F293,16=E305,20=F294,24=F295,28=F296,32=F8D4,48=E306",
-            "square_multiple:16=EB95,20=EB96,24=F78C,28=EEB3,32=EEB4,48=EEB5"
+            "square_multiple:16=EB95,20=EB96,24=F78C,28=EEB3,32=EEB4,48=EEB5",
+            // aus FluentSystemIcons-Filled: Hinweis ausgefüllt (Andi, 23.12.2026)
+            "important_filled:12=F4A4,16=F4A5,20=F4A6,24=F4A7,28=F0AF9,32=F0457"
         };
 
         static bool? loaded;
@@ -4788,7 +4790,7 @@ namespace AVTrayController
                           : kind == Glyph.Camera ? (active ? "video" : "video_off")
                           : kind == Glyph.Set ? "square_multiple"
                           : kind == Glyph.Power ? "power"
-                          : kind == Glyph.Warning ? "important"
+                          : kind == Glyph.Warning ? "important_filled"
                           : "checkmark";
             if (FluentIcons.Draw(g, fluent, r, c)) return;
             float k = r.Width / 20f, x = r.X, y = r.Y;
