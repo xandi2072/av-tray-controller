@@ -4943,13 +4943,13 @@ namespace AVTrayController
                 textW = ts.Width;
                 if (details != null)
                 {
-                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(24)) + Z(4);   // Platz fürs Symbol + Luft
+                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(27)) + Z(4);   // Platz fürs Symbol + Luft
                     foreach (var d in details)
-                        textW = Math.Max(textW, d.Indent * Z(18) + Z(32) + g.MeasureString(d.Text, detailFont).Width);
+                        textW = Math.Max(textW, d.Indent * Z(18) + Z(36) + g.MeasureString(d.Text, detailFont).Width);
                 }
             }
             int radius = Z(14);
-            int circle = Z(40), inset = Z(12);
+            int circle = Z(44), inset = Z(12);   // Kreis etwas größer statt Symbol kleiner – Symbole bleiben in Originalgröße (scharf)
             // Kopf (Kreis + Überschrift) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
             // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
             int headH = Math.Max(Z(64), (int)Math.Ceiling(ts.Height) + Z(24));
@@ -4995,7 +4995,7 @@ namespace AVTrayController
                 if (details != null)
                 {
                     float ly = ShadowSize + headH - Z(10);
-                    float ds = Z(24), gs2 = Z(20);
+                    float ds = Z(27), gs2 = Z(20);
                     foreach (var d in details)
                     {
                         float lx = tx + d.Indent * Z(18);
@@ -5007,7 +5007,7 @@ namespace AVTrayController
                             using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
                             Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
-                        float x0 = lx + Z(32);
+                        float x0 = lx + Z(36);
                         float ty = cy - lineHText(g, detailFont) / 2f;
                         // "Bezeichnung: Wert" – Bezeichnung gedämpft, Wert hell; gedämpfte Zeilen ganz gedämpft
                         int colon = d.Text.IndexOf(": ");
