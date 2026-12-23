@@ -32,7 +32,7 @@ Hell oder dunkel – je nach Darstellung von GitHub.
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panel.png"><img src="docs/screenshots/panel-light.png" width="398" alt="Schnelleinstellungen-Panel"></picture>
   &nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu.png"><img src="docs/screenshots/menu-light.png" width="493" alt="Kompaktes Menü"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu.png"><img src="docs/screenshots/menu-light.png" width="362" alt="Kompaktes Menü"></picture>
 </p>
 <p align="center"><em>Schnelleinstellungen-Panel und kompaktes Menü (Rechtsklick aufs App-Symbol)</em></p>
 
