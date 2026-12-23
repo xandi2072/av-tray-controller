@@ -999,13 +999,44 @@ namespace AVTrayController
 
         public static bool Dark = Theme.IsDark;
         static Color accent = ReadAccent();
+        // Abstufungen der Akzentfarbe, wie Windows sie selbst benutzt (Hell 3…1, Basis, Dunkel 1…3); null = nicht lesbar
+        static Color[] accentPalette = ReadAccentPalette();
 
         public static void Refresh()
         {
             Dark = Theme.IsDark;
             ModernRenderer.Dark = Dark;
             accent = ReadAccent();
+            accentPalette = ReadAccentPalette();
         }
+
+        // HKCU\...\Explorer\Accent\AccentPalette: 8 Farben à 4 Byte (R, G, B, A)
+        static Color[] ReadAccentPalette()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"))
+                {
+                    var b = k == null ? null : k.GetValue("AccentPalette") as byte[];
+                    if (b == null || b.Length < 28) return null;
+                    var cols = new Color[7];
+                    for (int i = 0; i < 7; i++) cols[i] = Color.FromArgb(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]);
+                    return cols;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Windows 11 (WinUI): Akzentflächen im dunklen Modus "Hell 2", im hellen Modus "Dunkel 1" – so sehen
+        // Buttons, Schalter und Markierungen in Windows aus. Ohne Palette: Näherung über Mischen
+        static Color AccentShade(bool dark)
+        {
+            if (accentPalette != null) return dark ? accentPalette[1] : accentPalette[4];
+            return dark ? Mix(accent, Color.White, 0.45f) : accent;
+        }
+
+        // Basis-Akzentfarbe (wie in den Windows-Einstellungen gewählt) – für Flächen mit weißem Symbol darauf
+        public static Color AccentBase { get { return accent; } }
 
         static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
 
@@ -1019,11 +1050,11 @@ namespace AVTrayController
         public static Color ForeDim { get { return Dark ? C(170, 170, 170) : C(100, 100, 100); } }
         public static Color Disabled { get { return Dark ? C(100, 100, 100) : C(170, 170, 170); } }
         public static Color Thumb { get { return Dark ? C(69, 69, 69) : C(255, 255, 255); } }
-        public static Color Accent { get { return Dark ? Mix(accent, Color.White, 0.45f) : accent; } }
+        public static Color Accent { get { return AccentShade(Dark); } }
         // Akzentfarbe für einen bestimmten Hintergrund (z. B. Taskleiste hell/dunkel unabhängig von der App)
-        public static Color AccentFor(bool dark) { return dark ? Mix(accent, Color.White, 0.45f) : accent; }
-        public static Color AccentHover { get { return Dark ? Mix(accent, Color.White, 0.55f) : Mix(accent, Color.White, 0.12f); } }
-        public static Color AccentPressed { get { return Dark ? Mix(accent, Color.White, 0.35f) : Mix(accent, Color.Black, 0.12f); } }
+        public static Color AccentFor(bool dark) { return AccentShade(dark); }
+        public static Color AccentHover { get { return Dark ? Mix(Accent, Color.Black, 0.10f) : Mix(Accent, Color.White, 0.10f); } }
+        public static Color AccentPressed { get { return Dark ? Mix(Accent, Color.Black, 0.20f) : Mix(Accent, Color.White, 0.20f); } }
         public static Color OnAccent { get { return Dark ? C(0, 0, 0) : C(255, 255, 255); } }
 
         public static Color Mix(Color a, Color b, float t)
@@ -1591,7 +1622,7 @@ namespace AVTrayController
             {
                 var r = TileRect(i);
                 var inner = new Rectangle(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset);
-                Color c = i == AccentRow ? Palette.AccentFor(false) : Parse(custom);
+                Color c = i == AccentRow ? Palette.Accent : Parse(custom);   // Akzent wie Buttons/Schalter im aktuellen Modus
                 // Ring: gewählt kräftig, beim Überfahren dünn, Tastaturfokus gepunktet
                 if (i == sel || (i == hot && Enabled))
                 {
@@ -6620,9 +6651,8 @@ namespace AVTrayController
         static Color Adapt(Color c, bool dark)
         {
             float lum = Lum(c);
-            // Windows-Akzentfarbe wie bisher (mit Weiß aufhellen bis 0,50) – so gefällt sie, und Windows macht es ähnlich
-            if (dark && TrayIcons.ColorSetting == TrayIcons.ColorAccent)
-                return lum < 0.50f ? Palette.Mix(c, Color.White, (0.50f - lum) / (1f - lum)) : c;
+            // Windows-Akzentfarbe: die Abstufung, die Windows selbst auf hellem bzw. dunklem Grund benutzt
+            if (TrayIcons.ColorSetting == TrayIcons.ColorAccent) return Palette.AccentFor(dark);
             if (dark && lum < 0.30f)
             {
                 float h, sat, l;
