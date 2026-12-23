@@ -4708,6 +4708,16 @@ namespace AVTrayController
             return char.ConvertFromUtf32(best);
         }
 
+        // Pixelgröße der Variante, die Char() für diese Größe wählt
+        static int VariantSize(string name, float px)
+        {
+            SortedDictionary<int, int> sizes;
+            if (map == null || !map.TryGetValue(name, out sizes)) return 0;
+            int best = -1;
+            foreach (var kv in sizes) { if (kv.Key <= px + 0.5f || best < 0) best = kv.Key; }
+            return best;
+        }
+
         // Abstand der Schrift-Oberkante zur Oberkante des Symbolrasters (Grundlinie liegt tiefer als das Raster hoch ist)
         public static float TopOffset(float em) { return (WinAscent - EmUnits) / EmUnits * em; }
 
@@ -4719,10 +4729,15 @@ namespace AVTrayController
             if (!Available) return false;
             string ch = Char(name, r.Width);
             if (ch == null) return false;
+            // möglichst in der Originalgröße der gewählten Variante zeichnen (auf ihr Pixelraster abgestimmt = scharf),
+            // nur wenn die Variante deutlich kleiner wäre, auf die gewünschte Größe skalieren
+            float em = r.Width;
+            int vs = VariantSize(name, r.Width);
+            if (vs > 0 && vs >= 0.8f * r.Width) em = vs;
             using (var path = new GraphicsPath())
             using (var b = new SolidBrush(c))
             {
-                path.AddString(ch, Family, (int)FontStyle.Regular, r.Width, new PointF(0, 0), StringFormat.GenericTypographic);
+                path.AddString(ch, Family, (int)FontStyle.Regular, em, new PointF(0, 0), StringFormat.GenericTypographic);
                 var bounds = path.GetBounds();
                 if (bounds.Width > 0 && bounds.Height > 0)
                     using (var m = new Matrix())
@@ -4926,9 +4941,9 @@ namespace AVTrayController
                 textW = ts.Width;
                 if (details != null)
                 {
-                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(18)) + Z(5);   // Platz fürs Symbol + Luft
+                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(22)) + Z(4);   // Platz fürs Symbol + Luft
                     foreach (var d in details)
-                        textW = Math.Max(textW, d.Indent * Z(18) + Z(26) + g.MeasureString(d.Text, detailFont).Width);
+                        textW = Math.Max(textW, d.Indent * Z(18) + Z(30) + g.MeasureString(d.Text, detailFont).Width);
                 }
             }
             int radius = Z(14);
@@ -4966,7 +4981,9 @@ namespace AVTrayController
                 float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
                 using (var b = new SolidBrush(accent)) g.FillEllipse(b, circ);
-                float gs = 22 * u;
+                // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (24 im großen, 16 im kleinen Kreis) – bei 100 %
+                // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
+                float gs = 24 * u;
                 Glyphs.Draw(g, glyph == Glyph.None ? Glyph.Check : glyph,
                     new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), GlyphOn(accent), active);
 
@@ -4976,11 +4993,11 @@ namespace AVTrayController
                 if (details != null)
                 {
                     float ly = ShadowSize + headH - Z(10);
-                    float ds = Z(18), gs2 = Z(11);
+                    float ds = Z(22), gs2 = Z(16);
                     foreach (var d in details)
                     {
                         float lx = tx + d.Indent * Z(18);
-                        float cy = ly + (lineH - Z(5)) / 2f;
+                        float cy = ly + (lineH - Z(4)) / 2f;
                         if (d.Icon != Glyph.None)
                         {
                             // kleiner farbiger Kreis mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
@@ -4988,7 +5005,7 @@ namespace AVTrayController
                             using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
                             Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
-                        float x0 = lx + Z(26);
+                        float x0 = lx + Z(30);
                         float ty = cy - lineHText(g, detailFont) / 2f;
                         // "Bezeichnung: Wert" – Bezeichnung gedämpft, Wert hell; gedämpfte Zeilen ganz gedämpft
                         int colon = d.Text.IndexOf(": ");
