@@ -3505,7 +3505,7 @@ namespace AVTrayController
             {
                 string m = Settings.OverlayColorModes[i];
                 if (m == "traffic") return new[] { Color.FromArgb(46, 160, 67), Color.FromArgb(207, 34, 46), Color.FromArgb(56, 132, 255) };
-                return new[] { m == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false) };
+                return new[] { m == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentBase };
             };
             gy += 76;   // (Erklärsatz zu "Ausführlich" weggelassen – die Vorschau zeigt es)
 
@@ -6306,7 +6306,7 @@ namespace AVTrayController
                 string v = ColorSetting;
                 if (v != null && v.Length == 7 && v[0] == '#')
                     try { return ColorTranslator.FromHtml(v); } catch (Exception) { }
-                return Palette.AccentFor(false);   // Windows-Akzentfarbe, folgt Änderungen in Windows
+                return Palette.AccentBase;   // Windows-Akzentfarbe (Grundfarbe), folgt Änderungen in Windows
             }
         }
 
@@ -8229,7 +8229,7 @@ namespace AVTrayController
         // haben die Symbole keine Farbe – dann ebenfalls Akzentfarbe); zu helle Farben abdunkeln (weißes Symbol im Kreis)
         static Color MessageIconColor()
         {
-            Color c = Settings.OverlayColors == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false);
+            Color c = Settings.OverlayColors == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentBase;
             float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
             return lum > 0.55f ? Palette.Mix(c, Color.Black, 1f - 0.55f / lum) : c;
         }
