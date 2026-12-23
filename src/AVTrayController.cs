@@ -4930,8 +4930,8 @@ namespace AVTrayController
             int shadowAlpha = dark ? 10 : 6;
             float u = Dpi.F * scale;
 
-            using (var font = new Font("Segoe UI Semibold", 13f * scale))
-            using (var detailFont = new Font("Segoe UI", 10.5f * scale))
+            using (var font = new Font("Segoe UI Semibold", 14f * scale))   // etwas größer: bei 100 % sonst fransig
+            using (var detailFont = new Font("Segoe UI", 11.5f * scale))
             {
             SizeF ts;
             float lineH = 0, textW;
