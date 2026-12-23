@@ -803,12 +803,18 @@ namespace AVTrayController
             set { Put("VolumeSound", value); }
         }
 
-        // Geräteauswahl in Panel und Menü: true = als Liste (ein Klick), false = zum Aufklappen (Auswahlfeld / Untermenü).
-        // (Kurzzeitig getrennt je Ansicht – auf Andis Wunsch wieder eine Einstellung für beides; alte Einzelwerte werden ignoriert)
-        public static bool DeviceLists
+        // Geräteauswahl je Ansicht: true = als Liste (ein Klick), false = zum Aufklappen (Auswahlfeld / Untermenü).
+        // Vorgabe: der frühere gemeinsame Wert "DeviceLists"
+        public static bool DeviceListsPanel
         {
-            get { return Get("DeviceLists", "1") == "1"; }
-            set { Put("DeviceLists", value ? "1" : "0"); }
+            get { return Get("DeviceListsPanel", Get("DeviceLists", "1")) == "1"; }
+            set { Put("DeviceListsPanel", value ? "1" : "0"); }
+        }
+
+        public static bool DeviceListsMenu
+        {
+            get { return Get("DeviceListsMenu", Get("DeviceLists", "1")) == "1"; }
+            set { Put("DeviceListsMenu", value ? "1" : "0"); }
         }
 
         public static bool OverlayDetails
@@ -2093,6 +2099,55 @@ namespace AVTrayController
         }
     }
 
+    // Auswahlknopf (Windows-11-Stil); Gruppenlogik macht der Aufrufer
+    class ModernRadio : ModernControl
+    {
+        bool isChecked;
+        public event EventHandler CheckedChanged;
+
+        public ModernRadio() { Size = new Size(328, 32); Cursor = Cursors.Hand; }
+
+        public bool Checked
+        {
+            get { return isChecked; }
+            set
+            {
+                if (value == isChecked) return;
+                isChecked = value;
+                Invalidate();
+                if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty);
+            }
+        }
+
+        protected override void OnClick(EventArgs e) { Focus(); Checked = true; base.OnClick(e); }
+        protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space) Checked = true; base.OnKeyUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F, d = 20 * u;
+            var r = new RectangleF(0.5f, (Height - d) / 2f, d - 1, d - 1);
+            if (isChecked)
+            {
+                // gefüllter Akzentkreis mit Punkt (beim Überfahren etwas größer)
+                using (var b = new SolidBrush(hover ? Palette.AccentHover : Palette.Accent)) g.FillEllipse(b, r);
+                float dot = (hover ? 10 : 8) * u;
+                using (var b = new SolidBrush(Palette.OnAccent))
+                    g.FillEllipse(b, r.X + (r.Width - dot) / 2f, r.Y + (r.Height - dot) / 2f, dot, dot);
+            }
+            else
+            {
+                using (var b = new SolidBrush(hover ? Palette.SurfaceHover : Palette.Surface)) g.FillEllipse(b, r);
+                using (var pen = new Pen(Palette.ForeDim)) g.DrawEllipse(pen, r);
+            }
+            if (Focused && ShowFocusCues)
+                using (var pen = new Pen(Palette.Fore)) g.DrawEllipse(pen, r.X - 2 * u, r.Y - 2 * u, r.Width + 4 * u, r.Height + 4 * u);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(Dpi.S(30), 0, Width - Dpi.S(30), Height), Enabled ? Palette.Fore : Palette.Disabled,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+    }
+
     // Eingabefeld mit abgerundetem Rahmen und Akzentlinie bei Fokus
     class ModernTextBox : Control
     {
@@ -3015,17 +3070,30 @@ namespace AVTrayController
 
             y += 16;
             Separator(p, y - 8);
+            // Rechtsklick öffnet: Panel oder Menü (Auswahlknöpfe) – rechts daneben je Ansicht die eigene Geräteauswahl
             p.Controls.Add(Header(L.T("settings.style"), 16, y));
-            var styles = new[] { TrayStyle.Panel, TrayStyle.Menu };
-            var style = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
-            style.SetItems(new[] { L.T("settings.style.panel"), L.T("settings.style.menu") }, Math.Max(0, Array.IndexOf(styles, TrayStyle.Current)));
-            p.Controls.Add(style);
             p.Controls.Add(Header(L.T("settings.devices"), Col2, y));
-            var deviceMode = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
-            deviceMode.SetItems(new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") }, Settings.DeviceLists ? 0 : 1);
-            p.Controls.Add(deviceMode);
-            deviceMode.SelectedIndexChanged += (s, e) => Settings.DeviceLists = deviceMode.SelectedIndex == 0;
-            y += 80;
+            var rbPanel = new ModernRadio { Text = L.T("settings.style.panel"), Location = new Point(16, y + 28), Width = Col, Checked = TrayStyle.Current != TrayStyle.Menu };
+            var rbMenu = new ModernRadio { Text = L.T("settings.style.menu"), Location = new Point(16, y + 68), Width = Col, Checked = TrayStyle.Current == TrayStyle.Menu };
+            var devPanel = new ModernDropDown { Location = new Point(Col2, y + 28), Width = Col };
+            var devMenu = new ModernDropDown { Location = new Point(Col2, y + 68), Width = Col };
+            var devItems = new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") };
+            devPanel.SetItems(devItems, Settings.DeviceListsPanel ? 0 : 1);
+            devMenu.SetItems(devItems, Settings.DeviceListsMenu ? 0 : 1);
+            p.Controls.AddRange(new Control[] { rbPanel, rbMenu, devPanel, devMenu });
+            devPanel.SelectedIndexChanged += (s, e) => Settings.DeviceListsPanel = devPanel.SelectedIndex == 0;
+            devMenu.SelectedIndexChanged += (s, e) => Settings.DeviceListsMenu = devMenu.SelectedIndex == 0;
+            Action<string> setStyle = st =>
+            {
+                rbPanel.Checked = st == TrayStyle.Panel;
+                rbMenu.Checked = st == TrayStyle.Menu;
+                if (TrayStyle.Current == st) return;
+                TrayStyle.Current = st;
+                if (onStyleChanged != null) onStyleChanged();
+            };
+            rbPanel.CheckedChanged += (s, e) => { if (rbPanel.Checked) setStyle(TrayStyle.Panel); };
+            rbMenu.CheckedChanged += (s, e) => { if (rbMenu.Checked) setStyle(TrayStyle.Menu); };
+            y += 120;
 
             Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
@@ -3159,11 +3227,6 @@ namespace AVTrayController
                     var mf = f as ModernForm;
                     if (mf != null) mf.ApplyTheme();
                 }
-            };
-            style.SelectedIndexChanged += (s, e) =>
-            {
-                TrayStyle.Current = styles[style.SelectedIndex];
-                if (onStyleChanged != null) onStyleChanged();
             };
             overlay.CheckedChanged += (s, e) => { Settings.ShowOverlay = overlay.Checked; if (overlay.Checked) previewOverlay(); };
             position.SelectedIndexChanged += (s, e) => { Settings.OverlayPosition = Settings.OverlayPositions[position.SelectedIndex]; previewOverlay(); };
@@ -5417,7 +5480,7 @@ namespace AVTrayController
             int y = pad;
             // Kamerasteuerung aus: keine Kamera-Kachel/-Auswahl, kein "Kameras + Mikros"; zwei breitere Kacheln
             bool cam = Settings.CameraControl;
-            bool lists = Settings.DeviceLists;
+            bool lists = Settings.DeviceListsPanel;
             tileCam.Visible = lblCam.Visible = cam;
             lstCam.Visible = cam && lists;
             ddCam.Visible = cam && !lists;
@@ -7185,7 +7248,7 @@ namespace AVTrayController
             bool camsOn = cam && Camera.IsOn && Cameras.Cached().Count > 0;
             // Kamerasteuerung aus: Kamera-Einträge ausblenden
             camItem.Visible = cam;
-            camMenu.Visible = cam && !Settings.DeviceLists;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
+            camMenu.Visible = cam && !Settings.DeviceListsMenu;   // als Liste: Kameras direkt im Menü (FillDeviceItems)
             allItem.Text = Esc(L.T(cam ? "menu.all" : "menu.allNoCam"));
             allItem.Checked = micsOn || soundOn || camsOn;
             micItem.Text = Esc(L.T("menu.mics") + (LiveUse.Mic ? " – " + L.T("tip.live") : ""));
@@ -7638,7 +7701,7 @@ namespace AVTrayController
                 for (int i = 0; i < deviceItems.Count; i++) menu.Items.Insert(at + i, deviceItems[i]);
                 menu.ResumeLayout();
             };
-            if (!Settings.DeviceLists)
+            if (!Settings.DeviceListsMenu)
             {
                 // zum Aufklappen: je ein Untermenü für Kamera, Wiedergabegerät und Mikrofon; ohne Gerät statt Untermenü eine
                 // Zeile mit "nicht gefunden". Wie bei der Liste: leere Gruppen zusammen oben, dann die übrigen.

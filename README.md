@@ -73,7 +73,7 @@ Rechtsklick → **Einstellungen…**
 | Symbole in der Taskleiste | Kamera, Ton, Mikrofon einzeln ein/aus, Linksklick je Symbol belegen |
 | Anleitung zum Anordnen | Hinweisfenster „Symbole in die Taskleiste holen“ an/aus |
 | Rechtsklick öffnet | Schnelleinstellungen-Panel oder kompaktes Menü |
-| Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – gilt für Panel und Menü |
+| Geräteauswahl | als Liste (ein Klick) oder zum Aufklappen – für Panel und Menü getrennt einstellbar |
 | Symbolstil | Windows (schlicht), farbig oder farbig mit Glanz |
 | Farbe | Windows-Akzentfarbe oder eigene Farbe (Farbraster bzw. „Weitere Farben…“) – wird für helle/dunkle Taskleiste automatisch lesbar gehalten |
 | Live-Warnung | roter Punkt, solange eine App Kamera oder Mikrofon benutzt |
