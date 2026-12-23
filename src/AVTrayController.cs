@@ -1282,21 +1282,25 @@ namespace AVTrayController
 
         public ModernDropDown() { Size = new Size(328, 32); }
 
-        // kleine runde Farbfelder nebeneinander; Rückgabe: Breite in Pixeln (inkl. Abstand zum Text)
-        public static int DrawSwatches(Graphics g, Color[] cols, float x, float cy)
+        // kleine Farbfelder (Quadrate mit runden Ecken, wie die Farbfelder bei "Farbe") rechtsbündig bis "right";
+        // Rückgabe: belegte Breite in Pixeln inkl. Abstand nach links
+        public static int DrawSwatches(Graphics g, Color[] cols, float right, float cy)
         {
             if (cols == null || cols.Length == 0) return 0;
-            float u = Dpi.F, d = 12 * u, gap = 4 * u;
+            float u = Dpi.F, d = (float)Math.Round(14 * u), gap = (float)Math.Round(4 * u);
+            float top = (float)Math.Round(cy - d / 2f);
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             for (int i = 0; i < cols.Length; i++)
             {
-                var r = new RectangleF(x + i * (d + gap), cy - d / 2f, d, d);
-                using (var b = new SolidBrush(cols[i])) g.FillEllipse(b, r);
-                using (var pen = new Pen(Color.FromArgb(Palette.Dark ? 50 : 35, Palette.Dark ? Color.White : Color.Black))) g.DrawEllipse(pen, r);
+                float x = (float)Math.Round(right - (cols.Length - i) * d - (cols.Length - 1 - i) * gap);
+                using (var p = Palette.Round(new RectangleF(x, top, d, d), 3 * u))
+                using (var b = new SolidBrush(cols[i])) g.FillPath(b, p);
+                using (var p = Palette.Round(new RectangleF(x + 0.5f, top + 0.5f, d - 1, d - 1), 3 * u))
+                using (var pen = new Pen(Color.FromArgb(Palette.Dark ? 50 : 35, Palette.Dark ? Color.White : Color.Black))) g.DrawPath(pen, p);
             }
             g.SmoothingMode = old;
-            return (int)Math.Ceiling(cols.Length * (d + gap) + 4 * u);
+            return (int)Math.Ceiling(cols.Length * d + (cols.Length - 1) * gap + 8 * u);
         }
 
         public int SelectedIndex
@@ -1380,8 +1384,9 @@ namespace AVTrayController
             }
             string text = selected >= 0 && selected < items.Count ? items[selected] : "";
             Color fore = Enabled ? Palette.Fore : Palette.Disabled;
-            int sw = Swatches != null && selected >= 0 ? DrawSwatches(g, Swatches(selected), Dpi.S(12), Height / 2f) : 0;
-            TextRenderer.DrawText(g, text, Font, new Rectangle(Dpi.S(11) + sw, 0, Width - Dpi.S(44) - sw, Height), fore,
+            // Farbfelder rechts, vor dem Pfeil
+            int sw = Swatches != null && selected >= 0 ? DrawSwatches(g, Swatches(selected), Width - Dpi.S(34), Height / 2f) : 0;
+            TextRenderer.DrawText(g, text, Font, new Rectangle(Dpi.S(11), 0, Width - Dpi.S(44) - sw, Height), fore,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             // Pfeil
             float u = Dpi.F, cx = Width - 18 * u, cy = Height / 2f;
@@ -1468,8 +1473,8 @@ namespace AVTrayController
                     using (var b = new SolidBrush(Palette.Accent)) g.FillPath(b, path);
                 }
                 // Text mit Abstand zum Akzentstrich, davor ggf. Farbfelder
-                int sw = Swatches != null ? ModernDropDown.DrawSwatches(g, Swatches(i), Dpi.S(17), r.Y + r.Height / 2f) : 0;
-                TextRenderer.DrawText(g, items[i], Font, new Rectangle(Dpi.S(16) + sw, r.Y, Width - Dpi.S(28) - sw, r.Height),
+                int sw = Swatches != null ? ModernDropDown.DrawSwatches(g, Swatches(i), r.Right - Dpi.S(10), r.Y + r.Height / 2f) : 0;
+                TextRenderer.DrawText(g, items[i], Font, new Rectangle(Dpi.S(16), r.Y, Width - Dpi.S(28) - sw, r.Height),
                     Palette.Fore, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
