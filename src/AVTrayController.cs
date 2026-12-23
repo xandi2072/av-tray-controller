@@ -3441,6 +3441,9 @@ namespace AVTrayController
             // Farbe: Windows-Akzentfarbe oder eigene Farbe (Farbraster)
             var iconColor = new ColorSwatches { Location = new Point(Col2, y + 30), Custom = TrayIcons.CustomColor, Value = TrayIcons.ColorSetting, Enabled = TrayIcons.Colored };
             p.Controls.Add(iconColor);
+            // Symbolfarbe/-stil geändert: Meldungen gehen Ton in Ton mit (auf "Farbe der Tray-Symbole"), außer es ist
+            // bewusst "Ampel" gewählt – wer die Akzentfarbe für Meldungen will, stellt sie danach wieder ein (Andi)
+            Action followTrayColor = () => { if (Settings.OverlayColors != "traffic") Settings.OverlayColors = "icon"; };
             Action iconsChanged = () =>
             {
                 if (onIconsChanged != null) onIconsChanged();
@@ -3452,12 +3455,14 @@ namespace AVTrayController
                 TrayIcons.Look = i == 0 ? TrayIcons.LookWindows : TrayIcons.LookColor;
                 if (i > 0) TrayIcons.Effect = TrayIcons.Effects[i - 1];
                 iconColor.Enabled = i > 0;
+                followTrayColor();
                 iconsChanged();
             };
             iconColor.ValueChanged += (s, e) =>
             {
                 TrayIcons.ColorSetting = iconColor.Value;
                 if (iconColor.Custom != null) TrayIcons.CustomColor = iconColor.Custom;
+                followTrayColor();
                 iconsChanged();
             };
             y += 116;
