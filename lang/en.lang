@@ -236,7 +236,8 @@ qp.settings = Settings…
 qp.quit = Exit
 
 # ---------- Admin autostart ----------
-admin.removed = Admin autostart removed
+admin.removed = Admin start removed – starts normally with Windows again
+admin.removedRestart = Admin start has been removed. AV Tray Controller now starts normally with Windows again (without admin rights).\n\nIt is still running with admin rights right now. Restart without them now?
 admin.notRemoved = Admin autostart not removed (declined)
 admin.notCreated = Admin autostart not set up (declined)
 admin.createFailed = Admin autostart not set up: {0}

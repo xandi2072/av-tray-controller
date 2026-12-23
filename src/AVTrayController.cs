@@ -4286,6 +4286,20 @@ namespace AVTrayController
             return false;
         }
 
+        // Ohne Admin-Rechte neu starten (nach Entfernen des Admin-Starts): explorer.exe übergibt den Start an die
+        // laufende Windows-Oberfläche, die ohne Admin-Rechte läuft. Kurz warten, bis diese Instanz beendet ist.
+        public static bool RestartUnelevated()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("cmd.exe",
+                    "/c ping -n 3 127.0.0.1 >nul & explorer.exe \"" + Application.ExecutablePath + "\"")
+                { UseShellExecute = false, CreateNoWindow = true });
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
         // Neue Instanz mit Admin-Rechten starten (über die Aufgabe, sonst per UAC-Abfrage); danach beendet sich der
         // Aufrufer – die neue Instanz wartet beim Start, bis die alte weg ist. false = nichts gestartet
         public static bool RestartElevated()
@@ -7671,8 +7685,19 @@ namespace AVTrayController
             {
                 string delError;
                 adminTask = !AdminAutostart.Delete(out delError);
-                ShowSummary(new List<Note> { !adminTask ? new Note(L.T("admin.removed"), Blue, false)
-                    : new Note(delError == null ? L.T("admin.notRemoved") : L.T("admin.removeFailed", delError), Orange, true) });
+                if (adminTask)
+                {
+                    ShowSummary(new List<Note> { new Note(delError == null ? L.T("admin.notRemoved") : L.T("admin.removeFailed", delError), Orange, true) });
+                    return;
+                }
+                // der Admin-Start hatte den normalen Autostart ersetzt – jetzt wieder normal mit Windows starten
+                Autostart.Enabled = true;
+                ShowSummary(new List<Note> { new Note(L.T("admin.removed"), Blue, false) });
+                // diese Instanz behält ihre Admin-Rechte bis zum Neustart – anbieten, gleich ohne neu zu starten
+                if (Elevation.IsElevated && Dialogs.Ask(null, AppName, L.T("admin.removedRestart"), L.T("admin.restart"), L.T("admin.later")))
+                {
+                    if (AdminAutostart.RestartUnelevated()) Quit();
+                }
                 return;
             }
             string error;
