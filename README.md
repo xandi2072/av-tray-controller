@@ -41,7 +41,7 @@ Voraussetzung: Windows 10 oder 11.
 |---|---|
 | Linksklick aufs App-Symbol | Standard: Schnelleinstellungen-Panel – änderbar |
 | Linksklick auf Kamera, Ton, Mikrofon | Standard: das jeweilige Gerät aus/an – je Symbol änderbar |
-| Rechtsklick | Schnelleinstellungen-Panel (oder kompaktes Menü, umschaltbar in den Einstellungen) |
+| Rechtsklick | Standard: kompaktes Menü – oder Schnelleinstellungen-Panel, umschaltbar in den Einstellungen |
 | Strg+Alt+M | Standard: Mikrofone stumm/an – Tastenkombination und Befehle änderbar, abschaltbar |
 
 **Symbole:** Das App-Symbol („AV“) ist immer sichtbar, Kamera, Ton und Mikrofon lassen sich in den Einstellungen einzeln einblenden. Durchgestrichen bzw. mit × = aus/stumm. Das Ton-Symbol zeigt wie der Windows-Lautsprecher die Lautstärke (0–3 Schallwellen).
@@ -82,8 +82,8 @@ Rechtsklick → **Einstellungen…**
 
 | Option | Auswahl |
 |---|---|
-| Statusmeldungen | an/aus · Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts) · Größe · Anzeigedauer 0,5–10 s · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
-| Farben | Windows-Akzentfarbe, Farbe der Tray-Symbole oder Ampel (grün/rot/blau) |
+| Statusmeldungen | an/aus · Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts; Standard oben Mitte) · Größe · Anzeigedauer 0,5–10 s (Standard 3 s) · ausführlich (bei Sets jeder Schritt in einer Zeile mit farbigem Symbol) – Maustaste auf der Meldung halten = festhalten und verschieben, loslassen/Klick = schließen |
+| Farben | Windows-Akzentfarbe (Standard), Farbe der Tray-Symbole oder Ampel (grün/rot/blau) |
 | Kamera und Mikrofon | Statusmeldung, wenn eine App beginnt, Kamera oder Mikrofon zu benutzen |
 | Ton bei Lautstärke | aus, Windows-Ton oder „Plopp“ – beim Einstellen der Lautstärke im Panel |
 

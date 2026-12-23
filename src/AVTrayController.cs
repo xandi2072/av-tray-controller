@@ -765,7 +765,7 @@ namespace AVTrayController
 
         public static string OverlayPosition
         {
-            get { string v = Get("OverlayPosition", "bc"); return Array.IndexOf(OverlayPositions, v) >= 0 ? v : "bc"; }
+            get { string v = Get("OverlayPosition", "tc"); return Array.IndexOf(OverlayPositions, v) >= 0 ? v : "tc"; }   // Standard oben Mitte (Andi, 23.12.2026)
             set { Put("OverlayPosition", value); }
         }
 
@@ -823,7 +823,7 @@ namespace AVTrayController
 
         public static string OverlayColors
         {
-            get { string v = Get("OverlayColors", "traffic"); return Array.IndexOf(OverlayColorModes, v) >= 0 ? v : "traffic"; }
+            get { string v = Get("OverlayColors", "accent"); return Array.IndexOf(OverlayColorModes, v) >= 0 ? v : "accent"; }   // Standard Akzentfarbe (Andi, 23.12.2026)
             set { Put("OverlayColors", value); }
         }
 
@@ -838,7 +838,7 @@ namespace AVTrayController
             get
             {
                 int v;
-                if (!int.TryParse(Get("OverlayDuration", "2000"), out v)) v = 2000;
+                if (!int.TryParse(Get("OverlayDuration", "3000"), out v)) v = 3000;   // Standard 3 s (Andi, 23.12.2026)
                 return Math.Max(500, Math.Min(10000, v / 500 * 500));
             }
             set { Put("OverlayDuration", value.ToString(CultureInfo.InvariantCulture)); }
@@ -2172,7 +2172,7 @@ namespace AVTrayController
     // Position der Statusmeldung: kleiner Bildschirm mit 3×3 Feldern, gewähltes Feld in Akzentfarbe
     class PositionPicker : ModernControl
     {
-        string value = "bc";
+        string value = "tc";
         int hot = -1, focusIndex;
         readonly ToolTip tip = new ToolTip();
         public event EventHandler ValueChanged;
@@ -2182,7 +2182,7 @@ namespace AVTrayController
         public string Value
         {
             get { return value; }
-            set { int i = Array.IndexOf(Settings.OverlayPositions, value); this.value = i >= 0 ? value : "bc"; focusIndex = Math.Max(0, i); Invalidate(); }
+            set { int i = Array.IndexOf(Settings.OverlayPositions, value); this.value = i >= 0 ? value : "tc"; focusIndex = Math.Max(0, i); Invalidate(); }
         }
 
         int Selected { get { return Array.IndexOf(Settings.OverlayPositions, value); } }
@@ -4880,7 +4880,7 @@ namespace AVTrayController
         DateTime start;
         bool shown;
         float scale = 1f;      // Größe: klein 1, mittel 1,3, groß 1,6
-        int duration = 2000;   // gesamte Sichtbarkeit in ms (inkl. Ein-/Ausblenden)
+        int duration = 3000;   // gesamte Sichtbarkeit in ms (inkl. Ein-/Ausblenden)
         const int MaxDetailLines = 12;
 
         static float lineHText(Graphics g, Font f) { return g.MeasureString("Ág", f).Height; }
@@ -6349,7 +6349,7 @@ namespace AVTrayController
         public const string Panel = "panel", Menu = "menu";
         public static string Current
         {
-            get { return Settings.Get("TrayStyle", Panel); }
+            get { return Settings.Get("TrayStyle", Menu); }   // Standard Kompaktansicht (Andi, 23.12.2026)
             set { Settings.Put("TrayStyle", value); }
         }
     }

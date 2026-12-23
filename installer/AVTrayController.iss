@@ -31,10 +31,13 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=no
+LanguageDetectionMethod=uilanguage
+ShowLanguageDialog=no
 
 [Languages]
-Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+; Sprache wie die Windows-Oberfläche: Deutsch bei deutschem Windows, sonst Englisch (erste Sprache = Rückfall)
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 german.AutoStart=Mit Windows starten
