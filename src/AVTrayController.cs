@@ -3194,6 +3194,7 @@ namespace AVTrayController
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
         readonly ModernButton tabGeneral, tabIcons, tabMessages, tabSets;
+        Action refreshMessageColors;   // Auswahl "Farben" auf der Seite Meldungen hängt vom Symbolstil ab
         readonly Font bold;
 
         // onLanguageChanged: nach Sprachwechsel; onStyleChanged: Rechtsklick-Stil geändert;
@@ -3493,17 +3494,26 @@ namespace AVTrayController
             p.Controls.Add(SubLabel(L.T("settings.overlay.details"), 16, gy));
             var details = new ToggleSwitch { Text = L.T("settings.overlay.details.text"), Checked = Settings.OverlayDetails, Location = new Point(16, gy + 26), Width = Col };
             p.Controls.Add(details);
-            // rechts daneben: Farben (Ampel oder wie die Tray-Symbole – in Klammern, welche Farbe gerade gilt)
+            // rechts daneben: Farben. "Farbe der Tray-Symbole" nur, wenn die Symbole farbig sind – bei "Windows (schlicht)"
+            // gilt ohnehin die Akzentfarbe, dann steht dort "Windows-Akzentfarbe" (gespeicherte Wahl bleibt, kommt mit
+            // farbigem Symbolstil zurück). Liste wird beim Öffnen der Seite neu aufgebaut (Stil kann sich geändert haben).
             p.Controls.Add(SubLabel(L.T("settings.overlay.colors"), Col2, gy));
             var msgColors = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
             p.Controls.Add(msgColors);
-            msgColors.SetItems(Array.ConvertAll(Settings.OverlayColorModes, k => L.T("settings.overlay.colors." + k)),
-                Array.IndexOf(Settings.OverlayColorModes, Settings.OverlayColors));
-            msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayColors = Settings.OverlayColorModes[msgColors.SelectedIndex]; previewOverlay(); };
-            // Farbfelder: Akzentfarbe, Farbe der Tray-Symbole (bei "Windows (schlicht)" ebenfalls Akzent), Ampel grün/rot/blau
+            string[] shownModes = Settings.OverlayColorModes;
+            refreshMessageColors = () =>
+            {
+                shownModes = TrayIcons.Colored ? Settings.OverlayColorModes : Array.FindAll(Settings.OverlayColorModes, m => m != "icon");
+                string cur = Settings.OverlayColors;
+                if (cur == "icon" && !TrayIcons.Colored) cur = "accent";
+                msgColors.SetItems(Array.ConvertAll(shownModes, k => L.T("settings.overlay.colors." + k)), Math.Max(0, Array.IndexOf(shownModes, cur)));
+            };
+            refreshMessageColors();
+            msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayColors = shownModes[msgColors.SelectedIndex]; previewOverlay(); };
+            // Farbfelder: Akzentfarbe, Farbe der Tray-Symbole, Ampel grün/rot/blau
             msgColors.Swatches = i =>
             {
-                string m = Settings.OverlayColorModes[i];
+                string m = shownModes[i];
                 if (m == "traffic") return new[] { Color.FromArgb(46, 160, 67), Color.FromArgb(207, 34, 46), Color.FromArgb(56, 132, 255) };
                 return new[] { m == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentBase };
             };
@@ -3666,6 +3676,7 @@ namespace AVTrayController
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
             pageMessages.Visible = i == 2;
+            if (i == 2 && refreshMessageColors != null) refreshMessageColors();
             pageSets.Visible = i == 3;
             tabGeneral.Primary = i == 0;
             tabIcons.Primary = i == 1;
