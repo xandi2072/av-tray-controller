@@ -4742,9 +4742,11 @@ namespace AVTrayController
                 if (bounds.Width > 0 && bounds.Height > 0)
                     using (var m = new Matrix())
                     {
-                        // auf ganze Pixel verschieben – sonst werden die Linien zusätzlich weich
-                        m.Translate((float)Math.Round(r.X + r.Width / 2f - (bounds.X + bounds.Width / 2f)),
-                                    (float)Math.Round(r.Y + r.Height / 2f - (bounds.Y + bounds.Height / 2f)));
+                        // kleine Symbole auf ganze Pixel (sonst zusätzlich weich), größere exakt mittig – gerundet lagen sie
+                        // sichtbar einen halben Pixel oben links
+                        float dx = r.X + r.Width / 2f - (bounds.X + bounds.Width / 2f), dy = r.Y + r.Height / 2f - (bounds.Y + bounds.Height / 2f);
+                        if (em < 20) { dx = (float)Math.Round(dx); dy = (float)Math.Round(dy); }
+                        m.Translate(dx, dy);
                         path.Transform(m);
                     }
                 var mode = g.SmoothingMode;
@@ -4941,9 +4943,9 @@ namespace AVTrayController
                 textW = ts.Width;
                 if (details != null)
                 {
-                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(22)) + Z(4);   // Platz fürs Symbol + Luft
+                    lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(24)) + Z(4);   // Platz fürs Symbol + Luft
                     foreach (var d in details)
-                        textW = Math.Max(textW, d.Indent * Z(18) + Z(30) + g.MeasureString(d.Text, detailFont).Width);
+                        textW = Math.Max(textW, d.Indent * Z(18) + Z(32) + g.MeasureString(d.Text, detailFont).Width);
                 }
             }
             int radius = Z(14);
@@ -4981,9 +4983,9 @@ namespace AVTrayController
                 float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
                 using (var b = new SolidBrush(accent)) g.FillEllipse(b, circ);
-                // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (24 im großen, 16 im kleinen Kreis) – bei 100 %
+                // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Kreis) – bei 100 %
                 // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
-                float gs = 24 * u;
+                float gs = 28 * u;
                 Glyphs.Draw(g, glyph == Glyph.None ? Glyph.Check : glyph,
                     new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), GlyphOn(accent), active);
 
@@ -4993,7 +4995,7 @@ namespace AVTrayController
                 if (details != null)
                 {
                     float ly = ShadowSize + headH - Z(10);
-                    float ds = Z(22), gs2 = Z(16);
+                    float ds = Z(24), gs2 = Z(20);
                     foreach (var d in details)
                     {
                         float lx = tx + d.Indent * Z(18);
@@ -5005,7 +5007,7 @@ namespace AVTrayController
                             using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
                             Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
-                        float x0 = lx + Z(30);
+                        float x0 = lx + Z(32);
                         float ty = cy - lineHText(g, detailFont) / 2f;
                         // "Bezeichnung: Wert" – Bezeichnung gedämpft, Wert hell; gedämpfte Zeilen ganz gedämpft
                         int colon = d.Text.IndexOf(": ");
