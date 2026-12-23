@@ -4936,7 +4936,7 @@ namespace AVTrayController
             using (var tmp = new Bitmap(1, 1))
             using (var g = Graphics.FromImage(tmp))
             {
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;   // am Pixelraster ausgerichtet: bei 100 % deutlich schärfer
                 ts = g.MeasureString(text, font);
                 textW = ts.Width;
                 if (details != null)
@@ -4960,7 +4960,7 @@ namespace AVTrayController
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;   // am Pixelraster ausgerichtet: bei 100 % deutlich schärfer
                 g.Clear(Color.Transparent);
 
                 // dezenter, weicher Schatten
