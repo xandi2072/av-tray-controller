@@ -2191,6 +2191,63 @@ namespace AVTrayController
         }
     }
 
+    // Feld zum Aufnehmen einer Tastenkombination: anklicken, Kombination drücken (Esc = abbrechen).
+    // Erlaubt: mindestens Strg oder Alt (sonst würde das Kürzel normales Tippen stören) plus eine weitere Taste.
+    class HotkeyBox : ModernControl
+    {
+        uint mods, vk;
+        bool recording;
+        public event EventHandler Changed;
+
+        public HotkeyBox() { Size = new Size(256, 32); Cursor = Cursors.Hand; }
+
+        public uint Mods { get { return mods; } }
+        public uint Vk { get { return vk; } }
+        public void SetKeys(uint m, uint k) { mods = m; vk = k; Invalidate(); }
+
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); recording = true; Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnLostFocus(EventArgs e) { recording = false; base.OnLostFocus(e); }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (!recording)
+            {
+                if (keyData == Keys.Enter || keyData == Keys.Space) { recording = true; Invalidate(); return true; }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+            var key = keyData & Keys.KeyCode;
+            if (key == Keys.Escape) { recording = false; Invalidate(); return true; }
+            if (key == Keys.ControlKey || key == Keys.Menu || key == Keys.ShiftKey || key == Keys.LWin || key == Keys.RWin) return true;
+            uint m = 0;
+            if ((keyData & Keys.Control) != 0) m |= HotkeySetting.ModCtrl;
+            if ((keyData & Keys.Alt) != 0) m |= HotkeySetting.ModAlt;
+            if ((keyData & Keys.Shift) != 0) m |= HotkeySetting.ModShift;
+            if ((m & (HotkeySetting.ModCtrl | HotkeySetting.ModAlt)) == 0) return true;   // ohne Strg/Alt: weiter warten
+            recording = false;
+            mods = m; vk = (uint)key;
+            Invalidate();
+            if (Changed != null) Changed(this, EventArgs.Empty);
+            return true;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Palette.PrepareBackground(this, g);
+            float u = Dpi.F;
+            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            using (var p = Palette.Round(r, 5 * u))
+            {
+                using (var b = new SolidBrush(!Enabled ? Palette.Surface : hover ? Palette.SurfaceHover : Palette.Surface)) g.FillPath(b, p);
+                using (var pen = new Pen(recording ? Palette.Accent : Palette.Border, recording ? 1.5f * u : 1f)) g.DrawPath(pen, p);
+            }
+            string text = recording ? L.T("settings.hotkey.press") : HotkeySetting.Text(mods, vk);
+            TextRenderer.DrawText(g, text, Font, new Rectangle(Dpi.S(11), 0, Width - Dpi.S(22), Height),
+                !Enabled ? Palette.Disabled : recording ? Palette.ForeDim : Palette.Fore,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+    }
+
     // Auswahlknopf (Windows-11-Stil); Gruppenlogik macht der Aufrufer
     class ModernRadio : ModernControl
     {
@@ -3001,7 +3058,7 @@ namespace AVTrayController
         // toggleAdmin/adminEnabled: Admin-Autostart; onIconsChanged: Tray-Symbole oder deren Stil geändert;
         // previewOverlay: Beispiel-Statusmeldung nach Änderung der Meldungs-Optionen; runProfile: Set testen
         public SettingsForm(Action onLanguageChanged, Action onStyleChanged, Action toggleAdmin, Func<bool> adminEnabled, Action onIconsChanged,
-                            Action previewOverlay, Action<Profile> runProfile)
+                            Action previewOverlay, Action<Profile> runProfile, Action onHotkeyChanged)
         {
             Text = L.T("settings.title");
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -3047,11 +3104,36 @@ namespace AVTrayController
             // Tastenkürzel: löst beliebige Befehle aus (nicht nur Sets) – daher hier und nicht bei den Sets
             int gy = 100;
             Separator(p, gy - 12);
+            // links an/aus, rechts die Tastenkombination (anklicken und drücken); darunter, was es auslöst
             p.Controls.Add(Header(L.T("settings.hotkey"), 16, gy));
-            gy = AddBindingRow(p, Bindings.Hotkey, L.T("settings.trigger.hotkey"), gy + 32);
+            var hkOn = new ToggleSwitch { Text = L.T("settings.hotkey.use"), Checked = HotkeySetting.Enabled, Location = new Point(16, gy + 30), Width = Col };
+            var hkBox = new HotkeyBox { Location = new Point(Col2, gy + 28), Width = Col, Enabled = HotkeySetting.Enabled };
+            uint hkMods, hkVk;
+            HotkeySetting.Get(out hkMods, out hkVk);
+            hkBox.SetKeys(hkMods, hkVk);
+            new ToolTip().SetToolTip(hkBox, L.T("settings.hotkey.tip"));
+            p.Controls.Add(hkOn);
+            p.Controls.Add(hkBox);
+            gy = AddBindingRow(p, Bindings.Hotkey, L.T("settings.hotkey.commands"), gy + 72);
             // von einem anderen Programm schon belegt (Windows hat die Anmeldung abgelehnt)
-            if (HotkeyWindow.Taken) gy = AddHint(p, L.T("tray.hotkeyTaken"), gy - 8) + 8;
-            gy += 10;
+            var hkTaken = new Label { Tag = "dim", AutoSize = false, UseMnemonic = false, Location = new Point(16, gy - 8), Size = new Size(W - 32, 20) };
+            p.Controls.Add(hkTaken);
+            Action hkStatus = () => hkTaken.Text = HotkeySetting.Enabled && HotkeyWindow.Taken ? L.T("tray.hotkeyTaken", HotkeySetting.Current) : "";
+            hkStatus();
+            hkOn.CheckedChanged += (s, e) =>
+            {
+                HotkeySetting.Enabled = hkOn.Checked;
+                hkBox.Enabled = hkOn.Checked;
+                if (onHotkeyChanged != null) onHotkeyChanged();
+                hkStatus();
+            };
+            hkBox.Changed += (s, e) =>
+            {
+                HotkeySetting.Set(hkBox.Mods, hkBox.Vk);
+                if (onHotkeyChanged != null) onHotkeyChanged();
+                hkStatus();
+            };
+            gy += 22;
 
             // Start direkt über den Kameras – der Admin-Start dort ersetzt den normalen Autostart
             Separator(p, gy - 10);
@@ -4741,6 +4823,57 @@ namespace AVTrayController
 
     // ======================= Globaler Hotkey (Strg+Alt+M) =======================
 
+    // Einstellung des globalen Tastenkürzels: an/aus und Tastenkombination (Standard Strg+Alt+M)
+    static class HotkeySetting
+    {
+        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
+
+        public const uint ModAlt = 0x1, ModCtrl = 0x2, ModShift = 0x4;
+        const string Default = "3:77";   // Strg+Alt (2|1), M (0x4D)
+
+        public static bool Enabled
+        {
+            get { return Settings.Get("HotkeyOn", "1") == "1"; }
+            set { Settings.Put("HotkeyOn", value ? "1" : "0"); }
+        }
+
+        public static void Get(out uint mods, out uint vk)
+        {
+            string v = Settings.Get("HotkeyKeys", Default);
+            var parts = v.Split(':');
+            if (parts.Length != 2 || !uint.TryParse(parts[0], out mods) || !uint.TryParse(parts[1], out vk) || vk == 0 || (mods & (ModCtrl | ModAlt)) == 0)
+            {
+                mods = ModCtrl | ModAlt; vk = 0x4D;
+            }
+        }
+
+        public static void Set(uint mods, uint vk) { Settings.Put("HotkeyKeys", mods + ":" + vk); }
+
+        public static string Current { get { uint m, k; Get(out m, out k); return Text(m, k); } }
+
+        // z. B. "Strg + Alt + M" (Tastennamen in der App-Sprache, Zeichen nach Tastaturbelegung)
+        public static string Text(uint mods, uint vk)
+        {
+            var parts = new List<string>();
+            if ((mods & ModCtrl) != 0) parts.Add(L.T("key.ctrl"));
+            if ((mods & ModAlt) != 0) parts.Add(L.T("key.alt"));
+            if ((mods & ModShift) != 0) parts.Add(L.T("key.shift"));
+            parts.Add(KeyName(vk));
+            return string.Join(" + ", parts.ToArray());
+        }
+
+        static string KeyName(uint vk)
+        {
+            var k = (Keys)vk;
+            if (k >= Keys.F1 && k <= Keys.F24) return k.ToString();
+            if (k >= Keys.NumPad0 && k <= Keys.NumPad9) return L.T("key.num", (char)('0' + (k - Keys.NumPad0)));
+            if (k == Keys.Space) return L.T("key.space");
+            uint c = MapVirtualKey(vk, 2 /* MAPVK_VK_TO_CHAR */) & 0x7FFF;
+            if (c > 32) return char.ToUpper((char)c).ToString();
+            return k.ToString();
+        }
+    }
+
     class HotkeyWindow : NativeWindow, IDisposable
     {
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
@@ -4750,14 +4883,14 @@ namespace AVTrayController
         const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
         readonly Action onHotkey;
         public bool Registered { get; private set; }
-        // Strg+Alt+M ist von einem anderen Programm belegt (für den Hinweis in den Einstellungen)
+        // Tastenkürzel ist von einem anderen Programm belegt (für den Hinweis in den Einstellungen)
         public static bool Taken;
 
-        public HotkeyWindow(Action onHotkey)
+        public HotkeyWindow(Action onHotkey, uint mods, uint vk)
         {
             this.onHotkey = onHotkey;
             CreateHandle(new CreateParams());
-            Registered = RegisterHotKey(Handle, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.M);
+            Registered = RegisterHotKey(Handle, 1, mods | MOD_NOREPEAT, vk);
             Taken = !Registered;
         }
 
@@ -7004,7 +7137,7 @@ namespace AVTrayController
         bool rawMic, rawCam, liveChecked;   // gerade in Benutzung (unabhängig von der Anzeige)
         DateTime lastLiveCheck = DateTime.MinValue;
         readonly System.Windows.Forms.Timer timer;
-        readonly HotkeyWindow hotkey;
+        HotkeyWindow hotkey;
         readonly Overlay overlay = new Overlay();
         readonly ToolStripMenuItem allItem, micItem, soundItem, camItem, setsMenu, camMenu, settingsItem, quitItem;
         readonly ToolStripSeparator deviceSeparator = new ToolStripSeparator();
@@ -7069,9 +7202,7 @@ namespace AVTrayController
                 hintTimer.Start();
             }
 
-            hotkey = new HotkeyWindow(() => RunTop(Bindings.Get(Bindings.Hotkey)));
-            if (!hotkey.Registered)
-                FirstIcon().ShowBalloonTip(3000, AppName, L.T("tray.hotkeyTaken"), ToolTipIcon.Warning);
+            ApplyHotkey(true);
 
             adminTask = AdminAutostart.Exists();
             // Admin-Start übernimmt den Autostart; ein zusätzlicher normaler Eintrag (z. B. vom Installer gesetzt)
@@ -7996,7 +8127,7 @@ namespace AVTrayController
 
         void ShowSettings()
         {
-            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay, RunProfileTop);
+            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay, RunProfileTop, () => ApplyHotkey(false));
             settingsForm.Show();
             settingsForm.Activate();
         }
@@ -8032,10 +8163,23 @@ namespace AVTrayController
         }
 
 
+        // Tastenkürzel (neu) anmelden – nach Start und nach Änderung in den Einstellungen; notify: Sprechblase, falls belegt
+        void ApplyHotkey(bool notify)
+        {
+            if (hotkey != null) { hotkey.Dispose(); hotkey = null; }
+            HotkeyWindow.Taken = false;
+            if (!HotkeySetting.Enabled) return;
+            uint mods, vk;
+            HotkeySetting.Get(out mods, out vk);
+            hotkey = new HotkeyWindow(() => RunTop(Bindings.Get(Bindings.Hotkey)), mods, vk);
+            if (!hotkey.Registered && notify && FirstIcon() != null)
+                FirstIcon().ShowBalloonTip(3000, AppName, L.T("tray.hotkeyTaken", HotkeySetting.Current), ToolTipIcon.Warning);
+        }
+
         void Quit()
         {
             timer.Stop();
-            hotkey.Dispose();
+            if (hotkey != null) hotkey.Dispose();
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             if (quickPanel != null && !quickPanel.IsDisposed) quickPanel.Close();
             overlay.Dispose();

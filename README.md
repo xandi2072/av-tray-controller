@@ -17,7 +17,7 @@
 - **Geräte wählen**: Kamera, Wiedergabegerät und Mikrofon – als Liste (ein Klick) oder zum Aufklappen
 - **Lautstärke** für Wiedergabe und Mikrofon, auf Wunsch mit Ton beim Einstellen
 - **Sets**: eigene Befehlslisten, z. B. „Headset + Webcam, Mikros an, Lautsprecher stumm“
-- **Linksklick je Symbol und Strg+Alt+M** mit beliebigen Befehlslisten belegen
+- **Linksklick je Symbol und ein Tastenkürzel** (Standard Strg+Alt+M, frei wählbar) mit beliebigen Befehlslisten belegen
 - **Tooltip am App-Symbol** mit aktuellen Geräten, Lautstärke und aktivem Set
 - **Statusmeldungen** am Bildschirm – Position, Größe, Anzeigedauer und Ausführlichkeit einstellbar
 - **Symbolstil** schlicht wie Windows oder farbig (einfarbig oder mit Glanz) – Windows-Akzentfarbe oder eigene Farbe
@@ -42,7 +42,7 @@ Voraussetzung: Windows 10 oder 11.
 | Linksklick aufs App-Symbol | Standard: Schnelleinstellungen-Panel – änderbar |
 | Linksklick auf Kamera, Ton, Mikrofon | Standard: das jeweilige Gerät aus/an – je Symbol änderbar |
 | Rechtsklick | Schnelleinstellungen-Panel (oder kompaktes Menü, umschaltbar in den Einstellungen) |
-| Strg+Alt+M | Standard: Mikrofone stumm/an – änderbar |
+| Strg+Alt+M | Standard: Mikrofone stumm/an – Tastenkombination und Befehle änderbar, abschaltbar |
 
 **Symbole:** Das App-Symbol („AV“) ist immer sichtbar, Kamera, Ton und Mikrofon lassen sich in den Einstellungen einzeln einblenden. Durchgestrichen bzw. mit × = aus/stumm. Das Ton-Symbol zeigt wie der Windows-Lautsprecher die Lautstärke (0–3 Schallwellen).
 
@@ -63,7 +63,7 @@ Rechtsklick → **Einstellungen…**
 | Sprache | automatisch (Windows-Sprache), Deutsch, English |
 | Darstellung | wie Windows, hell, dunkel |
 | Start | mit Windows starten |
-| Tastenkürzel | Befehle für Strg+Alt+M |
+| Tastenkürzel | an/aus · Tastenkombination (anklicken und drücken, mit Strg und/oder Alt) · Befehle |
 | Kameras | Kameras über AV Tray steuern (Windows fragt bei Kamera-Befehlen nach) · mit Admin-Rechten starten (ohne Rückfrage) · Anzeige, ob die App gerade mit Admin-Rechten läuft |
 
 **Taskleiste**

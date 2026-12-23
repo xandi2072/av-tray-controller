@@ -129,12 +129,20 @@ settings.volumeSound.off = Aus
 settings.volumeSound.windows = Windows-Ton
 settings.volumeSound.pop = Plopp
 settings.hotkey = Tastenkürzel
+settings.hotkey.use = Tastenkürzel verwenden
+settings.hotkey.press = Tasten drücken… (Esc = abbrechen)
+settings.hotkey.tip = Anklicken und die neue Tastenkombination drücken – mit Strg und/oder Alt.
+settings.hotkey.commands = Löst aus
+key.ctrl = Strg
+key.alt = Alt
+key.shift = Umschalt
+key.space = Leertaste
+key.num = Num {0}
 settings.clicks = Klicks & Tastenkürzel
 settings.edit = Bearbeiten…
 settings.notAssigned = Nicht belegt
 settings.commandsCount = {0} Befehle
 settings.trigger.left = Linksklick auf das Symbol
-settings.trigger.hotkey = Tastenkürzel Strg+Alt+M
 settings.commands = Befehle – werden der Reihe nach ausgeführt
 settings.overlay = Statusmeldungen am Bildschirm einblenden
 settings.overlay.position = Position
@@ -198,7 +206,7 @@ menu.cameraOnlyThis = Nur diese Kamera aktivieren (Admin-Abfrage)
 menu.camerasAll = Alle Kameras
 menu.noSets = Noch keine Sets
 menu.setEmpty = (leer)
-tray.hotkeyTaken = Strg+Alt+M ist schon belegt – das Tastenkürzel funktioniert nicht.
+tray.hotkeyTaken = {0} ist schon belegt – das Tastenkürzel funktioniert nicht.
 
 # ---------- Schnelleinstellungen-Panel ----------
 qp.mics = Mikrofone

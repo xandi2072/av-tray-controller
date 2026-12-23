@@ -130,12 +130,20 @@ settings.volumeSound.off = Off
 settings.volumeSound.windows = Windows sound
 settings.volumeSound.pop = Pop
 settings.hotkey = Hotkey
+settings.hotkey.use = Use keyboard shortcut
+settings.hotkey.press = Press keys… (Esc = cancel)
+settings.hotkey.tip = Click and press the new key combination – with Ctrl and/or Alt.
+settings.hotkey.commands = Runs
+key.ctrl = Ctrl
+key.alt = Alt
+key.shift = Shift
+key.space = Space
+key.num = Num {0}
 settings.clicks = Clicks & hotkey
 settings.edit = Edit…
 settings.notAssigned = Not assigned
 settings.commandsCount = {0} commands
 settings.trigger.left = Left-click on the icon
-settings.trigger.hotkey = Hotkey Ctrl+Alt+M
 settings.commands = Commands – run one after another
 settings.overlay = Show status messages on screen
 settings.overlay.position = Position
@@ -199,7 +207,7 @@ menu.cameraOnlyThis = Use only this camera (admin prompt)
 menu.camerasAll = All cameras
 menu.noSets = No sets yet
 menu.setEmpty = (empty)
-tray.hotkeyTaken = Ctrl+Alt+M is already in use – the hotkey will not work.
+tray.hotkeyTaken = {0} is already in use – the keyboard shortcut does not work.
 
 # ---------- Quick settings panel ----------
 qp.mics = Microphones

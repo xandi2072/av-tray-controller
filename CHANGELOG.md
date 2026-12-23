@@ -24,7 +24,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Sets als frei zusammenstellbare Befehlslisten, auch verschachtelt; „Zustand übernehmen“ (ersetzt die Befehle durch den aktuellen Zustand); Reihenfolge per Drag & Drop im Panel oder in den Einstellungen frei festlegbar
 - Sets bearbeiten im Einstellungs-Reiter „Sets“: Liste aller Sets (ziehen oder Alt+↑/↓ zum Sortieren), Befehle des gewählten Sets mit Speichern/Verwerfen
 - Befehle in Sets, Klick- und Tastenkürzel-Belegungen ebenfalls per Drag & Drop (oder Alt+↑/↓) sortieren
-- Strg+Alt+M frei belegbar
+- Globales Tastenkürzel (Standard Strg+Alt+M): Tastenkombination frei wählbar, Befehle frei belegbar, ganz abschaltbar; Hinweis, wenn die Kombination schon von einem anderen Programm belegt ist
 
 ### Statusmeldungen
 - Dezente Einblendung am Bildschirm, immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
