@@ -817,11 +817,13 @@ namespace AVTrayController
             set { Put("DeviceListsMenu", value ? "1" : "0"); }
         }
 
-        // Farben der Statusmeldungen: "traffic" = Ampel (grün/rot/blau), "icon" = wie die Tray-Symbole
-        public static bool OverlayIconColors
+        // Farben der Statusmeldungen: "accent" = Windows-Akzentfarbe, "icon" = Farbe der Tray-Symbole, "traffic" = Ampel
+        public static readonly string[] OverlayColorModes = { "accent", "icon", "traffic" };
+
+        public static string OverlayColors
         {
-            get { return Get("OverlayColors", "traffic") == "icon"; }
-            set { Put("OverlayColors", value ? "icon" : "traffic"); }
+            get { string v = Get("OverlayColors", "traffic"); return Array.IndexOf(OverlayColorModes, v) >= 0 ? v : "traffic"; }
+            set { Put("OverlayColors", value); }
         }
 
         public static bool OverlayDetails
@@ -3131,7 +3133,6 @@ namespace AVTrayController
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
         readonly ModernButton tabGeneral, tabIcons, tabMessages, tabSets;
-        Action refreshMessageColors;   // Text "(Akzentfarbe)/(eigene Farbe)" – kann sich auf der Taskleisten-Seite ändern
         readonly Font bold;
 
         // onLanguageChanged: nach Sprachwechsel; onStyleChanged: Rechtsklick-Stil geändert;
@@ -3435,11 +3436,9 @@ namespace AVTrayController
             p.Controls.Add(SubLabel(L.T("settings.overlay.colors"), Col2, gy));
             var msgColors = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
             p.Controls.Add(msgColors);
-            refreshMessageColors = () => msgColors.SetItems(new[] { L.T("settings.overlay.colors.traffic"),
-                L.T("settings.overlay.colors.icon", L.T(TrayIcons.Colored && TrayIcons.ColorSetting != TrayIcons.ColorAccent ? "settings.overlay.colors.custom" : "settings.overlay.colors.accent")) },
-                Settings.OverlayIconColors ? 1 : 0);
-            refreshMessageColors();
-            msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayIconColors = msgColors.SelectedIndex == 1; previewOverlay(); };
+            msgColors.SetItems(Array.ConvertAll(Settings.OverlayColorModes, k => L.T("settings.overlay.colors." + k)),
+                Array.IndexOf(Settings.OverlayColorModes, Settings.OverlayColors));
+            msgColors.SelectedIndexChanged += (s, e) => { Settings.OverlayColors = Settings.OverlayColorModes[msgColors.SelectedIndex]; previewOverlay(); };
             gy += 76;   // (Erklärsatz zu "Ausführlich" weggelassen – die Vorschau zeigt es)
 
             Separator(p, gy - 8);
@@ -3599,7 +3598,6 @@ namespace AVTrayController
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
             pageMessages.Visible = i == 2;
-            if (i == 2 && refreshMessageColors != null) refreshMessageColors();
             pageSets.Visible = i == 3;
             tabGeneral.Primary = i == 0;
             tabIcons.Primary = i == 1;
@@ -8018,16 +8016,16 @@ namespace AVTrayController
             return lines;
         }
 
-        // Farbe der Tray-Symbole für die Meldungen: farbiger Stil = Symbolfarbe, sonst Windows-Akzentfarbe;
-        // zu helle Farben abdunkeln, damit das weiße Symbol im Kreis lesbar bleibt
+        // Farbe für die Meldungen: Windows-Akzentfarbe oder Farbe der Tray-Symbole (bei Stil "Windows (schlicht)"
+        // haben die Symbole keine Farbe – dann ebenfalls Akzentfarbe); zu helle Farben abdunkeln (weißes Symbol im Kreis)
         static Color MessageIconColor()
         {
-            Color c = TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false);
+            Color c = Settings.OverlayColors == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentFor(false);
             float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
             return lum > 0.55f ? Palette.Mix(c, Color.Black, 1f - 0.55f / lum) : c;
         }
 
-        // "Wie die Tray-Symbole": an (grün) und Gerät/Wert (blau) in der Symbolfarbe, aus (rot) grau;
+        // Akzent- oder Symbolfarbe: an (grün) und Gerät/Wert (blau) in dieser Farbe, aus (rot) grau;
         // Hinweise (orange), "wird benutzt" (LiveRed) und gedämpfte Zeilen bleiben
         static Color MapColor(Color c, Color icon)
         {
@@ -8038,7 +8036,7 @@ namespace AVTrayController
 
         static void ApplyMessageColors(List<Note> notes)
         {
-            if (!Settings.OverlayIconColors) return;
+            if (Settings.OverlayColors == "traffic") return;
             Color icon = MessageIconColor();
             foreach (var n in notes)
             {
@@ -8082,7 +8080,7 @@ namespace AVTrayController
                 {
                     Color first = notes[0].Color;
                     Glyph firstIcon = notes[0].Icon;
-                    color = notes.TrueForAll(n => n.Color == first) ? first : Settings.OverlayIconColors ? MessageIconColor() : Blue;
+                    color = notes.TrueForAll(n => n.Color == first) ? first : Settings.OverlayColors != "traffic" ? MessageIconColor() : Blue;
                     icon = notes.TrueForAll(n => n.Icon == firstIcon) ? firstIcon : Glyph.Power;
                     active = notes.TrueForAll(n => n.Active);
                 }
