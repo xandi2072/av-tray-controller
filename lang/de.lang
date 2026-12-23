@@ -80,7 +80,7 @@ volume.title = Lautstärke
 volume.prompt = Lautstärke in Prozent (0–100):
 
 # ---------- Fenster: Einstellungen ----------
-settings.title = AV Tray – Einstellungen
+settings.title = AV Tray Controller – Einstellungen
 settings.language = Sprache
 settings.language.auto = Automatisch (Windows-Sprache)
 settings.theme = Darstellung

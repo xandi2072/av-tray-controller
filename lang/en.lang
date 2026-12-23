@@ -81,7 +81,7 @@ volume.title = Volume
 volume.prompt = Volume in percent (0–100):
 
 # ---------- Window: Settings ----------
-settings.title = AV Tray – Settings
+settings.title = AV Tray Controller – Settings
 settings.language = Language
 settings.language.auto = Automatic (Windows language)
 settings.theme = Appearance

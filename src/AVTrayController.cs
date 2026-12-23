@@ -1872,6 +1872,30 @@ namespace AVTrayController
     }
 
     // Offene Auswahlliste (ohne Aufklappen): eine Zeile pro Eintrag, gewählter Eintrag hinterlegt mit Akzentstrich
+    // Anzeigenamen für Geräte: Windows-Zusatz in Klammern weg ("Beyer MMX 330 (2- USB PnP Audio Device)" → "Beyer MMX 330");
+    // bei einem einzelnen Wort wie "Lautsprecher (Stream To Speaker)" bleibt der Zusatz, sonst wäre der Name nichtssagend.
+    // In Listen: würden zwei Geräte gleich heißen, behalten beide den vollen Namen.
+    static class DeviceNames
+    {
+        public static string Strip(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            int i = name.IndexOf(" (");
+            return i > 0 && name.Substring(0, i).Trim().IndexOf(' ') > 0 ? name.Substring(0, i) : name;
+        }
+
+        public static List<string> Short(List<string> full)
+        {
+            var s = full.ConvertAll(Strip);
+            for (int i = 0; i < s.Count; i++)
+            {
+                string n = s[i];
+                if (s.FindAll(x => x == n).Count > 1) s[i] = full[i];
+            }
+            return s;
+        }
+    }
+
     class DeviceList : ModernControl
     {
         readonly List<string> items = new List<string>();
@@ -1881,6 +1905,11 @@ namespace AVTrayController
         public static int RowHeight { get { return Dpi.S(30); } }
 
         public DeviceList() { Cursor = Cursors.Hand; }
+
+        // volle Namen als Tooltip (Liste zeigt die gekürzten); null = keine
+        public List<string> Tips;
+        readonly ToolTip tip = new ToolTip();
+        protected override void Dispose(bool disposing) { if (disposing) tip.Dispose(); base.Dispose(disposing); }
 
         public int SelectedIndex { get { return selected; } }
 
@@ -1906,7 +1935,19 @@ namespace AVTrayController
             if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
         }
 
-        protected override void OnMouseMove(MouseEventArgs e) { int i = IndexAt(e.Y); if (i != hot) { hot = i; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int i = IndexAt(e.Y);
+            if (i != hot)
+            {
+                hot = i;
+                Invalidate();
+                // Tooltip nur, wenn der volle Name länger ist als der angezeigte
+                string full = Tips != null && i >= 0 && i < Tips.Count && i < items.Count && Tips[i] != items[i] ? Tips[i] : null;
+                tip.SetToolTip(this, full);
+            }
+            base.OnMouseMove(e);
+        }
         protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
         protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Choose(IndexAt(e.Y)); } base.OnMouseClick(e); }
 
@@ -4636,7 +4677,7 @@ namespace AVTrayController
 
         public static List<string> ChoiceNames(List<CameraInfo> cams)
         {
-            var names = cams.ConvertAll(c => c.Name);
+            var names = DeviceNames.Short(cams.ConvertAll(c => c.Name));
             if (cams.Count > 1) names.Insert(0, L.T("menu.camerasAll"));
             return names;
         }
@@ -6337,9 +6378,11 @@ namespace AVTrayController
         List<DeviceInfo> FillDevices(DeviceList lst, ModernDropDown dd, EDataFlow flow, ModernSlider sl)
         {
             var list = Audio.List(flow);
-            var names = list.ConvertAll(d => d.Name);
+            var full = list.ConvertAll(d => d.Name);
+            var names = DeviceNames.Short(full);   // ohne Windows-Zusatz in Klammern; voller Name als Tooltip
             int idx = list.FindIndex(d => d.IsDefault);
             if (list.Count == 0) { names.Add(L.T("common.noDevice")); idx = 0; }
+            lst.Tips = full;
             lst.SetItems(names, Math.Max(0, idx));
             dd.SetItems(names, Math.Max(0, idx));
             lst.Enabled = dd.Enabled = sl.Enabled = list.Count > 0;
@@ -8106,8 +8149,7 @@ namespace AVTrayController
         // "Lautsprecher (Stream To Speaker)" bleibt der Zusatz, sonst wäre der Name nichtssagend
         static string ShortName(string name)
         {
-            int i = name.IndexOf(" (");
-            if (i > 0 && name.Substring(0, i).Trim().IndexOf(' ') > 0) name = name.Substring(0, i);
+            name = DeviceNames.Strip(name);
             return name.Length > 32 ? name.Substring(0, 31) + "…" : name;
         }
 
@@ -8804,10 +8846,12 @@ namespace AVTrayController
                 if (devices.Count == 0) { empty.Add(new HeaderMenuItem(title, L.T("qp.notFound"))); continue; }
                 var g = new List<ToolStripItem> { new HeaderMenuItem(title, null) };
                 string type = flow == EDataFlow.eRender ? Commands.PlaybackUse : Commands.MicUse;
+                var shown = DeviceNames.Short(devices.ConvertAll(x => x.Name));
                 foreach (var d in devices)
                 {
                     var dev = d;
-                    var item = new ToolStripMenuItem(Esc(d.Name)) { Checked = d.IsDefault, Tag = ModernRenderer.ChoiceTag };
+                    var item = new ToolStripMenuItem(Esc(shown[devices.IndexOf(d)])) { Checked = d.IsDefault, Tag = ModernRenderer.ChoiceTag };
+                    if (shown[devices.IndexOf(d)] != d.Name) item.ToolTipText = d.Name;   // voller Name
                     item.Click += (s, e) => RunTop(new List<Command> { new Command(type, dev.Id, dev.Name) });
                     g.Add(item);
                 }
@@ -8832,10 +8876,12 @@ namespace AVTrayController
                 return;
             }
             string type = flow == EDataFlow.eRender ? Commands.PlaybackUse : Commands.MicUse;
+            var shown = DeviceNames.Short(devices.ConvertAll(x => x.Name));
             foreach (var d in devices)
             {
                 var dev = d;
-                var item = new ToolStripMenuItem(Esc(d.Name)) { Checked = d.IsDefault, Tag = ModernRenderer.ChoiceTag };
+                var item = new ToolStripMenuItem(Esc(shown[devices.IndexOf(d)])) { Checked = d.IsDefault, Tag = ModernRenderer.ChoiceTag };
+                if (shown[devices.IndexOf(d)] != d.Name) item.ToolTipText = d.Name;   // voller Name
                 item.Click += (s, e) => RunTop(new List<Command> { new Command(type, dev.Id, dev.Name) });
                 menu.DropDownItems.Add(item);
             }
