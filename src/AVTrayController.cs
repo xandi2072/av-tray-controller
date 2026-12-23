@@ -4950,7 +4950,18 @@ namespace AVTrayController
 
             using (var font = new Font("Segoe UI Semibold", 14f * scale))   // etwas größer: bei 100 % sonst fransig
             using (var detailFont = new Font("Segoe UI", 11.5f * scale))
+            using (var fontRegular = new Font("Segoe UI", 14f * scale))
             {
+            // ausführlich (mit Zeilen): Feld links + farbiger Balken mit der Überschrift daneben, Zeilen mittig darunter
+            // (Andis Entwurf, 23.12.2026); "Set: Name" im Balken – Bezeichnung fett, Name normal
+            bool barHead = details != null;
+            string barLabel = null, barValue = text;
+            if (barHead)
+            {
+                int colon = text.IndexOf(": ");
+                if (colon > 0) { barLabel = text.Substring(0, colon + 1); barValue = text.Substring(colon + 2); }
+            }
+            float barLabelW = 0, barTextW = 0;
             SizeF ts, ss = SizeF.Empty;
             int maxTextW = Math.Min(Z(440), Screen.PrimaryScreen.WorkingArea.Width / 2);   // längere Überschriften brechen um
             float lineH = 0, textW, blockW = 0;
@@ -4960,6 +4971,13 @@ namespace AVTrayController
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;   // am Pixelraster ausgerichtet: bei 100 % deutlich schärfer
                 ts = g.MeasureString(text, font, maxTextW);   // zu lange Texte umbrechen statt quer über den Bildschirm
                 textW = ts.Width;
+                if (barHead)
+                {
+                    var typo = StringFormat.GenericTypographic;
+                    if (barLabel != null) barLabelW = g.MeasureString(barLabel + " ", font, PointF.Empty, typo).Width;
+                    barTextW = barLabelW + g.MeasureString(barValue, barLabel != null ? fontRegular : font, PointF.Empty, typo).Width;
+                    ts = g.MeasureString(text, font);
+                }
                 if (sub != null)
                 {
                     ss = g.MeasureString(sub, detailFont, maxTextW);
@@ -4974,20 +4992,23 @@ namespace AVTrayController
             }
             int radius = Z(14);
             // Feld ringsum mit gleichem Abstand zum Kartenrand (links = oben = unten, nach Andis Entwurf ~15 px)
-            int circle = Z(44), inset = Z(15);
+            int circle = Z(44), inset = barHead ? Z(10) : Z(15);   // mit Balken enger (Andis Entwurf)
+            int barGap = Z(8), barPad = Z(14);
             // Überschrift + ggf. zweite Zeile als Block, senkrecht mittig neben dem Feld
             // zweite Zeile etwas näher an die Überschrift (MeasureString rechnet oben/unten Luft mit ein – Andi: zu weit auseinander)
             float subGap = -Z(4);
             float textBlockH = ts.Height + (sub != null ? subGap + ss.Height : 0);
             // Kopf (Feld + Text) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
             // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
-            int headH = Math.Max(circle + 2 * inset, (int)Math.Ceiling(textBlockH) + 2 * Z(14));
-            // Zeilen beginnen auf Höhe der Feld-Unterkante; unten etwa so viel Rand wie seitlich (4 px Zeilenluft + 10)
-            int cardH = details == null ? headH : headH - inset + (int)Math.Ceiling(details.Count * lineH) + Z(10);
+            int headH = barHead ? circle + 2 * inset : Math.Max(circle + 2 * inset, (int)Math.Ceiling(textBlockH) + 2 * Z(14));
+            // Zeilen: erstes Symbol 18 px unter dem Kopf, unten 18 px Rand (8 px Zeilenluft stecken in lineH)
+            int cardH = details == null ? headH : headH + Z(8) + (int)Math.Ceiling(details.Count * lineH) + Z(10);
             // rechts etwa so viel Rand wie links ums Feld (MeasureString rechnet hinten noch ein paar Pixel Luft mit ein)
-            int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(13);
-            // Detailzeilen als Block mittig unter dem Kopf (Zeilen untereinander linksbündig)
-            if (details != null) cardW = Math.Max(cardW, (int)Math.Ceiling(blockW) + 2 * Z(22));
+            int cardW = barHead ? inset + circle + barGap + barPad + (int)Math.Ceiling(barTextW) + barPad + inset
+                                : inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(13);
+            // Detailzeilen als Block mittig unter dem Kopf (Zeilen untereinander linksbündig); seitlich mindestens so viel
+            // Rand, dass der Block unter dem Balken beginnt
+            if (details != null) cardW = Math.Max(cardW, (int)Math.Ceiling(blockW) + 2 * (inset + circle + barGap));
             float blockX = ShadowSize + (float)Math.Round((cardW - blockW) / 2f);
             int w = cardW + ShadowSize * 2, h = cardH + ShadowSize * 2;
 
@@ -5027,6 +5048,26 @@ namespace AVTrayController
                     new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), GlyphOn(accent), active);
 
                 float tx = circ.Right + Z(14);
+                if (barHead)
+                {
+                    // Balken in Feldfarbe und -höhe bis kurz vor den rechten Rand, Text linksbündig, senkrecht mittig
+                    var bar = new RectangleF(circ.Right + barGap, circY, ShadowSize + cardW - inset - (circ.Right + barGap), circle);
+                    using (var b = new SolidBrush(accent))
+                    using (var p = RoundRect(bar, Z(8)))
+                        g.FillPath(b, p);
+                    var typo = StringFormat.GenericTypographic;
+                    float by = bar.Y + (bar.Height - font.GetHeight(g)) / 2f, bx = bar.X + barPad;
+                    using (var b = new SolidBrush(GlyphOn(accent)))
+                    {
+                        if (barLabel != null)
+                        {
+                            g.DrawString(barLabel, font, b, bx, by, typo);
+                            g.DrawString(barValue, fontRegular, b, bx + barLabelW, by, typo);
+                        }
+                        else g.DrawString(text, font, b, bx, by, typo);
+                    }
+                }
+                else
                 using (var b = new SolidBrush(fore))
                     g.DrawString(text, font, b, new RectangleF(tx, textTop, (float)Math.Ceiling(ts.Width) + 1, (float)Math.Ceiling(ts.Height) + 1));
                 if (sub != null)
@@ -5034,7 +5075,7 @@ namespace AVTrayController
                         g.DrawString(sub, detailFont, b, new RectangleF(tx, textTop + ts.Height + subGap, (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
                 if (details != null)
                 {
-                    float ly = ShadowSize + headH - inset;
+                    float ly = ShadowSize + headH + Z(8);
                     float ds = Z(27), gs2 = Z(20);
                     foreach (var d in details)
                     {
