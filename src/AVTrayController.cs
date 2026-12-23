@@ -827,6 +827,23 @@ namespace AVTrayController
             set { Put("OverlayColors", value); }
         }
 
+        // Aufmerksamkeits-Effekt der Statusmeldungen: "none" oder "ring" (Leuchtring um die Karte, Andi 23.12.2026);
+        // weitere Effekte hier ergänzen (+ Overlay.Animate, lang-Keys settings.overlay.effect.<name>)
+        public static readonly string[] OverlayEffects = { "none", "ring" };
+        public static string OverlayEffect
+        {
+            get { string v = Get("OverlayEffect", "ring"); return Array.IndexOf(OverlayEffects, v) >= 0 ? v : "ring"; }
+            set { Put("OverlayEffect", value); }
+        }
+
+        // wofür: "warn" = Hinweise (orange) und Gerätezugriff ("wird benutzt"), "all" = alle Meldungen
+        public static readonly string[] OverlayEffectScopes = { "warn", "all" };
+        public static string OverlayEffectScope
+        {
+            get { string v = Get("OverlayEffectScope", "warn"); return Array.IndexOf(OverlayEffectScopes, v) >= 0 ? v : "warn"; }
+            set { Put("OverlayEffectScope", value); }
+        }
+
         public static bool OverlayDetails
         {
             get { return Get("OverlayDetails", "0") == "1"; }
@@ -3524,6 +3541,32 @@ namespace AVTrayController
             };
             gy += 76;   // (Erklärsatz zu "Ausführlich" weggelassen – die Vorschau zeigt es)
 
+            // Aufmerksamkeits-Effekt (links) und wofür (rechts); Vorschau zeigt dafür eine Hinweis-Meldung
+            p.Controls.Add(SubLabel(L.T("settings.overlay.effect"), 16, gy));
+            var effect = new ModernDropDown { Location = new Point(16, gy + 22), Width = Col };
+            effect.SetItems(Array.ConvertAll(Settings.OverlayEffects, k => L.T("settings.overlay.effect." + k)),
+                Math.Max(0, Array.IndexOf(Settings.OverlayEffects, Settings.OverlayEffect)));
+            p.Controls.Add(SubLabel(L.T("settings.overlay.effectScope"), Col2, gy));
+            var effectScope = new ModernDropDown { Location = new Point(Col2, gy + 22), Width = Col };
+            effectScope.SetItems(Array.ConvertAll(Settings.OverlayEffectScopes, k => L.T("settings.overlay.effectScope." + k)),
+                Math.Max(0, Array.IndexOf(Settings.OverlayEffectScopes, Settings.OverlayEffectScope)));
+            effectScope.Enabled = Settings.OverlayEffect != "none";
+            p.Controls.AddRange(new Control[] { effect, effectScope });
+            effect.SelectedIndexChanged += (s, e) =>
+            {
+                Settings.OverlayEffect = Settings.OverlayEffects[effect.SelectedIndex];
+                effectScope.Enabled = Settings.OverlayEffect != "none";
+                TrayApp.PreviewWarning = true;
+                previewOverlay();
+            };
+            effectScope.SelectedIndexChanged += (s, e) =>
+            {
+                Settings.OverlayEffectScope = Settings.OverlayEffectScopes[effectScope.SelectedIndex];
+                TrayApp.PreviewWarning = Settings.OverlayEffectScope == "warn";
+                previewOverlay();
+            };
+            gy += 76;
+
             Separator(p, gy - 8);
             p.Controls.Add(Header(L.T("settings.messages.live"), 16, gy));
             var liveMsg = new ToggleSwitch { Text = L.T("settings.live.messages"), Checked = TrayIcons.LiveMessages, Location = new Point(16, gy + 30), Width = W - 32 };
@@ -4873,6 +4916,31 @@ namespace AVTrayController
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
 
         static int ShadowSize { get { return Dpi.S(12); } }
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint ini);
+
+        // Leuchtring (Aufmerksamkeits-Effekt): fertige Karte als Bild, darum herum pro Bild ein Schein, der sich ausbreitet
+        // und verblasst. Das Fenster ist dafür rundum um ringExt größer.
+        Bitmap cardBmp;
+        bool ringOn;
+        int ringExt;
+        float ringSpread, ringRadius;
+        RectangleF ringCard;
+        Color ringColor;
+        const double RingStart = 170, RingLength = 800;   // ms ab Einblenden (nach dem 150-ms-Aufblenden)
+
+        // Windows-Einstellung "Animationseffekte" (Barrierefreiheit): aus → keine Effekte
+        static bool AnimationsEnabled()
+        {
+            bool on = true;
+            try { SystemParametersInfo(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, ref on, 0); } catch (Exception) { on = true; }
+            return on;
+        }
+
+        static bool RingWanted(Color accent)
+        {
+            if (Settings.OverlayEffect != "ring" || !AnimationsEnabled()) return false;
+            return Settings.OverlayEffectScope == "all" || accent == TrayApp.Orange || accent == TrayApp.LiveRed;
+        }
         readonly System.Windows.Forms.Timer anim;
         IntPtr memDc = IntPtr.Zero, hBmp = IntPtr.Zero, oldBmp = IntPtr.Zero;
         NSize size;
@@ -5114,20 +5182,28 @@ namespace AVTrayController
                     }
                 }
 
-                IntPtr screen = GetDC(IntPtr.Zero);
-                memDc = CreateCompatibleDC(screen);
-                ReleaseDC(IntPtr.Zero, screen);
-                hBmp = bmp.GetHbitmap(Color.FromArgb(0));
-                oldBmp = SelectObject(memDc, hBmp);
+                ringOn = RingWanted(accent);
+                if (ringOn)
+                {
+                    cardBmp = (Bitmap)bmp.Clone();
+                    ringExt = Z(16);
+                    ringSpread = Z(14);
+                    ringRadius = radius;
+                    ringColor = accent;
+                    ringCard = new RectangleF(ShadowSize + ringExt, ShadowSize + ringExt, cardW, cardH);
+                    ComposeRing(0);
+                }
+                else SetFrame(bmp);
             }
 
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-            size = new NSize { W = w, H = h };
+            int ex = ringOn ? ringExt : 0;   // Platz für den Leuchtring – Karte bleibt an derselben Stelle
+            size = new NSize { W = w + 2 * ex, H = h + 2 * ex };
             string at = Settings.OverlayPosition;
             int margin = Dpi.S(24);
             int x = at[1] == 'l' ? wa.Left + margin : at[1] == 'r' ? wa.Right - w - margin : wa.Left + (wa.Width - w) / 2;
             int y = at[0] == 't' ? wa.Top + margin : at[0] == 'm' ? wa.Top + (wa.Height - h) / 2 : wa.Bottom - h - Dpi.S(60);
-            pos = new NPoint { X = x, Y = y };
+            pos = new NPoint { X = x - ex, Y = y - ex };
             }
 
             // Meldung schon sichtbar (z. B. Sets kurz nacheinander): neuen Inhalt direkt voll zeigen und NICHT erneut
@@ -5206,10 +5282,60 @@ namespace AVTrayController
             FreeBitmap();
         }
 
+        // neues Bild in den Fenster-Speicher (erstes Mal: Speicher anlegen)
+        void SetFrame(Bitmap b)
+        {
+            IntPtr nb = b.GetHbitmap(Color.FromArgb(0));
+            if (memDc == IntPtr.Zero)
+            {
+                IntPtr screen = GetDC(IntPtr.Zero);
+                memDc = CreateCompatibleDC(screen);
+                ReleaseDC(IntPtr.Zero, screen);
+                oldBmp = SelectObject(memDc, nb);
+            }
+            else
+            {
+                SelectObject(memDc, nb);
+                DeleteObject(hBmp);
+            }
+            hBmp = nb;
+        }
+
+        // Karte mit Leuchtring: p = Fortschritt 0..1 (breitet sich aus, verblasst); außerhalb davon nur die Karte
+        void ComposeRing(double p)
+        {
+            if (cardBmp == null) return;
+            using (var fb = new Bitmap(cardBmp.Width + 2 * ringExt, cardBmp.Height + 2 * ringExt, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(fb))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                if (p > 0 && p < 1)
+                {
+                    double eased = 1 - Math.Pow(1 - p, 3);
+                    float spread = (float)(ringSpread * eased);
+                    var r = ringCard;
+                    r.Inflate(spread, spread);
+                    using (var b = new SolidBrush(Color.FromArgb((int)(150 * (1 - p)), ringColor)))
+                    using (var path = RoundRect(r, ringRadius + spread))
+                        g.FillPath(b, path);
+                }
+                g.DrawImage(cardBmp, new Rectangle(ringExt, ringExt, cardBmp.Width, cardBmp.Height));
+                SetFrame(fb);
+            }
+        }
+
         void Animate(object sender, EventArgs e)
         {
-            if (holding) return;   // festgehalten
             double ms = (DateTime.Now - start).TotalMilliseconds;
+            if (ringOn)
+            {
+                double t = (ms - RingStart) / RingLength;
+                if (t >= 1) { ringOn = false; ComposeRing(1); }
+                else if (t > 0) ComposeRing(t);
+                if (holding) Apply(255);
+            }
+            if (holding) return;   // festgehalten
             int fadeOut = Math.Min(300, duration / 3);
             if (ms < 150) Apply((byte)(255 * ms / 150));
             else if (ms < duration - fadeOut) Apply(255);
@@ -5225,6 +5351,8 @@ namespace AVTrayController
 
         void FreeBitmap()
         {
+            ringOn = false;
+            if (cardBmp != null) { cardBmp.Dispose(); cardBmp = null; }
             if (memDc == IntPtr.Zero) return;
             SelectObject(memDc, oldBmp);
             DeleteObject(hBmp);
@@ -8450,8 +8578,24 @@ namespace AVTrayController
         }
 
         // Beispielmeldung, wenn in den Einstellungen Position, Größe, Dauer oder Ausführlichkeit geändert wird
+        public static bool PreviewWarning;   // nächste Vorschau als Hinweis (für die Effekt-Einstellung)
+
         void PreviewOverlay()
         {
+            if (PreviewWarning)
+            {
+                PreviewWarning = false;
+                var missing = new Note(L.T("note.notConnected", "Beyer MMX 330"), Orange, true) { Missing = 1 };
+                var w = new Note(L.T("note.set", L.T("settings.overlay.sample")), Orange, true) { Sub = missing.Text, Missing = 1 };
+                w.Details = DetailLines(new List<Note>
+                {
+                    missing,
+                    new Note(L.T("note.volumePlayback", 60), Blue, false, Glyph.Speaker, true),
+                    new Note(L.T("note.micsOn"), Green, false, Glyph.Mic, true)
+                });
+                ShowSummary(new List<Note> { w });
+                return;
+            }
             var n = new Note(L.T("note.set", L.T("settings.overlay.sample")), Blue, false, Glyph.Set, true);
             n.Details = DetailLines(new List<Note>
             {

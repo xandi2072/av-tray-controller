@@ -31,6 +31,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Dezente Einblendung am Bildschirm (Symbole auf abgerundeten Farbfeldern wie im Panel), immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
 - Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige einstellbar – ausführlich steht jeder Schritt in einer eigenen Zeile mit farbigem Symbol (grün an, rot aus, blau Gerät/Wert); ausführlich mit Symbolfeld und farbigem Balken („Set:“ fett, Name normal), Zeilen als Block mittig darunter; Gerätenamen gekürzt, lange Überschriften brechen um, Set-Hinweise als gedämpfte zweite Zeile (ein Hinweis wörtlich, sonst „2 Geräte des Sets nicht angeschlossen“ bzw. „2 Hinweise“); Symbolfeld ringsum mit gleichem Rand
 - Farben der Meldungen: Windows-Akzentfarbe, Farbe der Tray-Symbole (aus jeweils in Grau; Hinweise bleiben orange, „wird benutzt“ rot) oder Ampel (grün an, rot aus, blau Gerät/Wert)
+- Aufmerksamkeits-Effekt „Leuchtring“: ein Schein läuft einmal um die Karte – wahlweise nur bei Hinweisen und Gerätezugriff (Standard) oder bei allen Meldungen, abschaltbar; entfällt, wenn in Windows die Animationseffekte aus sind
 - Meldung festhalten: Maustaste auf der Meldung gedrückt halten – dabei lässt sie sich auch verschieben; Loslassen bzw. Klick schließt sie
 
 ### Kameras
