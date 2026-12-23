@@ -23,7 +23,7 @@ if not exist dist mkdir dist
 rem Alle Sprachdateien aus lang\ in die EXE einbauen
 set "RES="
 for %%F in (lang\*.lang) do call set "RES=%%RES%% /resource:lang\%%~nxF,lang.%%~nxF"
-set "RES=%RES% /resource:assets\app.ico,app.ico /resource:LICENSE,LICENSE"
+set "RES=%RES% /resource:assets\app.ico,app.ico /resource:LICENSE,LICENSE /resource:assets\FluentIcons.ttf,FluentIcons.ttf /resource:THIRD-PARTY-NOTICES.txt,THIRD-PARTY-NOTICES.txt"
 
 "%CSC%" /nologo /codepage:65001 /target:winexe /optimize /win32icon:assets\app.ico /out:dist\AVTrayController.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll %RES% src\AVTrayController.cs
 if errorlevel 1 (

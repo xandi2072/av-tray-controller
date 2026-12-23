@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.Management;
@@ -4589,6 +4590,109 @@ namespace AVTrayController
 
     // ======================= Symbole =======================
 
+    // Symbole aus "Fluent UI System Icons" (Microsoft, MIT-Lizenz) – als eingebauter Auszug der Symbolschrift
+    // (assets\FluentIcons.ttf, erzeugt mit tools\make_icon_font.py). Für GDI (Tray-Symbole) per AddFontMemResourceEx,
+    // für GDI+ (Meldungen, Kacheln) per PrivateFontCollection. Je Symbol gibt es Varianten für mehrere Pixelgrößen.
+    static class FluentIcons
+    {
+        [DllImport("gdi32.dll")] static extern IntPtr AddFontMemResourceEx(IntPtr font, uint length, IntPtr pdv, out uint fonts);
+
+        public const string Face = "FluentSystemIcons-Regular";
+        // Schriftmaße: Raster 500 Einheiten, Windows-Oberlänge 545 – GDI/GDI+ setzen die Grundlinie dort
+        const float EmUnits = 500f, WinAscent = 545f;
+
+        // Name:Größe=Codepunkt (aus FluentSystemIcons-Regular.json)
+        static readonly string[] Table = {
+            "mic:16=E7F8,20=E7F9,24=E7FA,28=E7FB,32=E7FC,48=E7FD",
+            "mic_off:12=F53F,16=F540,20=E7FE,24=F541,28=F542,32=E7FF,48=E800",
+            "speaker_0:16=EB37,20=EB38,24=F6F9,28=EB39,32=EB3A,48=EB3B",
+            "speaker_1:16=EB3C,20=EB3D,24=F6FB,28=EB3E,32=EB3F,48=EB40",
+            "speaker_2:16=EB41,20=EB42,24=EB43,28=EB44,32=EB45,48=EB46",
+            "speaker_mute:16=EB49,20=EB4A,24=EB4B,28=EB4C,32=F023E,48=EB4D",
+            "video:16=F84B,20=F84C,24=F84D,28=F84E,32=EDF0,48=EDF4",
+            "video_off:16=F0520,20=F851,24=F852,28=F853,32=EE06,48=EE07",
+            "power:20=F60E,24=F60F,28=F610",
+            "important:12=F49D,16=F49E,20=F49F,24=F4A0,28=F0A7D,32=F0444",
+            "checkmark:12=F293,16=E305,20=F294,24=F295,28=F296,32=F8D4,48=E306",
+            "square_multiple:16=EB95,20=EB96,24=F78C,28=EEB3,32=EEB4,48=EEB5"
+        };
+
+        static bool? loaded;
+        static PrivateFontCollection pfc;
+        static Dictionary<string, SortedDictionary<int, int>> map;
+
+        public static bool Available { get { Load(); return loaded == true; } }
+        public static FontFamily Family { get { Load(); return loaded == true ? pfc.Families[0] : null; } }
+
+        static void Load()
+        {
+            if (loaded != null) return;
+            loaded = false;
+            try
+            {
+                map = new Dictionary<string, SortedDictionary<int, int>>();
+                foreach (var row in Table)
+                {
+                    var parts = row.Split(':');
+                    var sizes = new SortedDictionary<int, int>();
+                    foreach (var e in parts[1].Split(','))
+                    {
+                        var kv = e.Split('=');
+                        sizes[int.Parse(kv[0])] = int.Parse(kv[1], NumberStyles.HexNumber);
+                    }
+                    map[parts[0]] = sizes;
+                }
+                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream("FluentIcons.ttf"))
+                {
+                    if (st == null) return;
+                    var data = new byte[st.Length];
+                    st.Read(data, 0, data.Length);
+                    // Speicher bleibt bis Programmende reserviert (beide Schnittstellen verweisen darauf)
+                    IntPtr mem = Marshal.AllocCoTaskMem(data.Length);
+                    Marshal.Copy(data, 0, mem, data.Length);
+                    uint count;
+                    IntPtr gdi = AddFontMemResourceEx(mem, (uint)data.Length, IntPtr.Zero, out count);
+                    pfc = new PrivateFontCollection();
+                    pfc.AddMemoryFont(mem, data.Length);
+                    loaded = gdi != IntPtr.Zero && pfc.Families.Length > 0;
+                }
+            }
+            catch (Exception) { loaded = false; }
+        }
+
+        // Zeichen für ein Symbol in der passenden Variante: genau die Größe, sonst die größte darunter, sonst die kleinste
+        public static string Char(string name, float px)
+        {
+            Load();
+            SortedDictionary<int, int> sizes;
+            if (map == null || !map.TryGetValue(name, out sizes)) return null;
+            int best = -1;
+            foreach (var kv in sizes) { if (kv.Key <= px + 0.5f || best < 0) best = kv.Value; }
+            return char.ConvertFromUtf32(best);
+        }
+
+        // Abstand der Schrift-Oberkante zur Oberkante des Symbolrasters (Grundlinie liegt tiefer als das Raster hoch ist)
+        public static float TopOffset(float em) { return (WinAscent - EmUnits) / EmUnits * em; }
+
+        // Symbol als gefüllte Form (GDI+, geglättet) genau in das Quadrat r
+        public static bool Draw(Graphics g, string name, RectangleF r, Color c)
+        {
+            if (!Available) return false;
+            string ch = Char(name, r.Width);
+            if (ch == null) return false;
+            using (var path = new GraphicsPath())
+            using (var b = new SolidBrush(c))
+            {
+                path.AddString(ch, Family, (int)FontStyle.Regular, r.Width, new PointF(r.X, r.Y - TopOffset(r.Width)), StringFormat.GenericTypographic);
+                var mode = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.FillPath(b, path);
+                g.SmoothingMode = mode;
+            }
+            return true;
+        }
+    }
+
     enum Glyph { None, Mic, Speaker, Camera, Set, Power, Warning, Check }
 
     // Einfache, selbst gezeichnete Symbole (Entwurfsraster 20 x 20); "inaktiv" = durchgestrichen bzw. stumm
@@ -4597,6 +4701,15 @@ namespace AVTrayController
         public static void Draw(Graphics g, Glyph kind, RectangleF r, Color c, bool active)
         {
             if (kind == Glyph.None) return;
+            // Fluent UI System Icons; eigene Zeichnung unten nur, falls die Schrift nicht geladen werden kann
+            string fluent = kind == Glyph.Mic ? (active ? "mic" : "mic_off")
+                          : kind == Glyph.Speaker ? (active ? "speaker_2" : "speaker_mute")
+                          : kind == Glyph.Camera ? (active ? "video" : "video_off")
+                          : kind == Glyph.Set ? "square_multiple"
+                          : kind == Glyph.Power ? "power"
+                          : kind == Glyph.Warning ? "important"
+                          : "checkmark";
+            if (FluentIcons.Draw(g, fluent, r, c)) return;
             float k = r.Width / 20f, x = r.X, y = r.Y;
             Func<float, float, PointF> P = (px, py) => new PointF(x + px * k, y + py * k);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -6481,7 +6594,7 @@ namespace AVTrayController
             bool colored = TrayIcons.Colored;
             Bitmap bmp;
             if (kind == TrayIcons.App) bmp = RenderAppIcon(dark, size);
-            else if (IconFont.Length > 0) bmp = RenderFont(kind, on, live && !colored, dark, size, level);
+            else if (FluentIcons.Available || IconFont.Length > 0) bmp = RenderFont(kind, on, live && !colored, dark, size, level);
             else bmp = RenderDrawn(kind, on, live && !colored, dark, size);
             if (colored)
             {
@@ -6637,10 +6750,10 @@ namespace AVTrayController
 
         // Glyphe per GDI zeichnen (mit Font-Hinting wie bei den Windows-Symbolen, Graustufen-Kantenglättung)
         // und als Deckkraft-Maske in Vordergrundfarbe zurückgeben. null = ging nicht (dann GDI+-Ersatz).
-        static Bitmap GlyphBitmap(string glyph, float em, float ox, float oy, int size, Color fg)
+        static Bitmap GlyphBitmap(string glyph, string face, float em, float ox, float oy, int size, Color fg)
         {
             const uint ANTIALIASED_QUALITY = 4, DEFAULT_CHARSET = 1;
-            IntPtr hfont = CreateFont(-(int)Math.Round(em), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, IconFont);
+            IntPtr hfont = CreateFont(-(int)Math.Round(em), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, face);
             if (hfont == IntPtr.Zero) return null;
             try
             {
@@ -6697,12 +6810,32 @@ namespace AVTrayController
         {
             Color fg = dark ? Color.White : Color.FromArgb(27, 27, 27);
             // Ton: wie der Windows-Lautsprecher je nach Lautstärke 0–3 Schallwellen (Volume0–Volume3), stumm = Mute
-            string[] volume = { "\uE992", "\uE993", "\uE994", "\uE995" };
-            string glyph = kind == TrayIcons.App ? "\uE9E9"                                              // Equalizer
-                         : kind == TrayIcons.Mic ? (on ? "\uE720" : "\uEC54")                           // Microphone / MicOff
-                         : kind == TrayIcons.Sound ? (on ? volume[Math.Max(0, Math.Min(3, level))] : "\uE74F")
-                         : "\uE714";                                                                    // Video
-            bool slash = kind == TrayIcons.Cam && !on;
+            string glyph, face;
+            float topOffset = 0;
+            bool slash;
+            if (FluentIcons.Available)
+            {
+                // Fluent UI System Icons in der Variante für diese Pixelgröße (16/20/24/32 … – auf das Raster abgestimmt);
+                // Ton: 0, 1 oder 2 Schallwellen je nach Lautstärke, stumm = durchgestrichen; Kamera aus = video_off
+                string[] speaker = { "speaker_0", "speaker_1", "speaker_2", "speaker_2" };
+                string name = kind == TrayIcons.Mic ? (on ? "mic" : "mic_off")
+                            : kind == TrayIcons.Sound ? (on ? speaker[Math.Max(0, Math.Min(3, level))] : "speaker_mute")
+                            : on ? "video" : "video_off";
+                glyph = FluentIcons.Char(name, size);
+                face = FluentIcons.Face;
+                topOffset = FluentIcons.TopOffset(size);
+                slash = false;
+            }
+            else
+            {
+                // Ersatz: Windows-Symbolschrift (Segoe Fluent Icons / MDL2)
+                string[] volume = { "\uE992", "\uE993", "\uE994", "\uE995" };
+                glyph = kind == TrayIcons.Mic ? (on ? "\uE720" : "\uEC54")
+                      : kind == TrayIcons.Sound ? (on ? volume[Math.Max(0, Math.Min(3, level))] : "\uE74F")
+                      : "\uE714";
+                face = IconFont;
+                slash = kind == TrayIcons.Cam && !on;
+            }
 
             var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp))
@@ -6710,10 +6843,13 @@ namespace AVTrayController
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                float em = size, ox = 0, oy = 0;
-                using (var glyphBmp = GlyphBitmap(glyph, em, ox, oy, size, fg))
+                float em = size, ox = 0, oy = -topOffset;
+                using (var glyphBmp = GlyphBitmap(glyph, face, em, ox, oy, size, fg))
                 {
                     if (glyphBmp != null) g.DrawImageUnscaled(glyphBmp, 0, 0);
+                    else if (FluentIcons.Available)
+                        FluentIcons.Draw(g, kind == TrayIcons.Mic ? (on ? "mic" : "mic_off") : kind == TrayIcons.Sound ? (on ? "speaker_2" : "speaker_mute") : (on ? "video" : "video_off"),
+                            new RectangleF(0, 0, size, size), fg);
                     else
                         using (var font = new Font(IconFont, em, GraphicsUnit.Pixel))
                         using (var brush = new SolidBrush(fg))
@@ -7191,9 +7327,16 @@ namespace AVTrayController
 
         static string LicenseText()
         {
+            string own = ResourceText("LICENSE"), third = ResourceText("THIRD-PARTY-NOTICES.txt");
+            return third == null ? own : own + "\n\n" + third;
+        }
+
+        // eingebetteter Text, Absätze zu je einer Zeile zusammengefasst (sauberer Umbruch im Dialog)
+        static string ResourceText(string name)
+        {
             try
             {
-                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream("LICENSE"))
+                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
                     if (st != null)
                         using (var r = new StreamReader(st, Encoding.UTF8))
                         {
@@ -7205,7 +7348,7 @@ namespace AVTrayController
                         }
             }
             catch (Exception) { }
-            return "MIT License – Copyright (c) 2026 Andreas Stegmann";
+            return name == "LICENSE" ? "MIT License – Copyright (c) 2026 Andreas Stegmann" : null;
         }
 
         protected override void OnHandleCreated(EventArgs e)

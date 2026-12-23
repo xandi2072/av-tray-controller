@@ -176,3 +176,5 @@ Beim Deinstallieren werden Einstellungen und Autostart-Eintrag entfernt. Den Adm
 ## Lizenz
 
 [MIT](LICENSE) © 2026 Andreas Stegmann
+
+Symbole: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) von Microsoft, MIT-Lizenz – siehe [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

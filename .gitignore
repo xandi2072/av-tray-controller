@@ -6,3 +6,6 @@ dist/
 # Arbeitsdateien, nicht Teil des Projekts
 _design/
 assets/*-alt.*
+tools/_fluent/
+_screenshots/
+Thumbs.db
