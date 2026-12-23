@@ -4924,12 +4924,12 @@ namespace AVTrayController
 
         public void ShowMessage(string text, Color accent, Glyph glyph, bool active)
         {
-            ShowMessage(text, null, accent, glyph, active);
+            ShowMessage(text, null, null, accent, glyph, active);
         }
 
-        // Flächige Statuskarte: farbiger Kreis mit Symbol links, fetter Text rechts, optional darunter Detailzeilen;
-        // folgt Hell/Dunkel der App. Größe, Position und Dauer aus den Einstellungen.
-        public void ShowMessage(string text, List<OverlayLine> details, Color accent, Glyph glyph, bool active)
+        // Flächige Statuskarte: farbiges Feld mit Symbol links, fetter Text rechts (optional mit gedämpfter zweiter Zeile sub),
+        // optional darunter Detailzeilen; folgt Hell/Dunkel der App. Größe, Position und Dauer aus den Einstellungen.
+        public void ShowMessage(string text, string sub, List<OverlayLine> details, Color accent, Glyph glyph, bool active)
         {
             string sz = Settings.OverlaySize;
             scale = sz == "l" ? 1.6f : sz == "m" ? 1.3f : 1f;
@@ -4951,7 +4951,7 @@ namespace AVTrayController
             using (var font = new Font("Segoe UI Semibold", 14f * scale))   // etwas größer: bei 100 % sonst fransig
             using (var detailFont = new Font("Segoe UI", 11.5f * scale))
             {
-            SizeF ts;
+            SizeF ts, ss = SizeF.Empty;
             int maxTextW = Math.Min(Z(440), Screen.PrimaryScreen.WorkingArea.Width / 2);   // längere Überschriften brechen um
             float lineH = 0, textW, blockW = 0;
             using (var tmp = new Bitmap(1, 1))
@@ -4960,6 +4960,11 @@ namespace AVTrayController
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;   // am Pixelraster ausgerichtet: bei 100 % deutlich schärfer
                 ts = g.MeasureString(text, font, maxTextW);   // zu lange Texte umbrechen statt quer über den Bildschirm
                 textW = ts.Width;
+                if (sub != null)
+                {
+                    ss = g.MeasureString(sub, detailFont, maxTextW);
+                    textW = Math.Max(textW, ss.Width);
+                }
                 if (details != null)
                 {
                     lineH = Math.Max(g.MeasureString("Ág", detailFont).Height, Z(27)) + Z(8);   // 8 px Luft zwischen den Zeilen   // Platz fürs Symbol + Luft
@@ -4968,11 +4973,15 @@ namespace AVTrayController
                 }
             }
             int radius = Z(14);
-            int circle = Z(44), inset = Z(12);   // Kreis etwas größer statt Symbol kleiner – Symbole bleiben in Originalgröße (scharf)
-            // Kopf (Kreis + Überschrift) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
+            // Feld ringsum mit gleichem Abstand zum Kartenrand (links = oben = unten, nach Andis Entwurf ~15 px)
+            int circle = Z(44), inset = Z(15);
+            // Überschrift + ggf. zweite Zeile als Block, senkrecht mittig neben dem Feld
+            float textBlockH = ts.Height + (sub != null ? Z(1) + ss.Height : 0);
+            // Kopf (Feld + Text) immer wie bei der kurzen Meldung: gleiche Höhe, beides senkrecht mittig –
             // bei der ausführlichen hängen die Zeilen nur darunter (vorher rutschte die Überschrift nach oben)
-            int headH = Math.Max(Z(64), (int)Math.Ceiling(ts.Height) + Z(24));
-            int cardH = details == null ? headH : headH - Z(10) + (int)Math.Ceiling(details.Count * lineH) + Z(5);   // unten gleich viel Rand wie vorher (Zeilenabstand ist in lineH)
+            int headH = Math.Max(circle + 2 * inset, (int)Math.Ceiling(textBlockH) + 2 * Z(14));
+            // Zeilen beginnen auf Höhe der Feld-Unterkante; unten etwa so viel Rand wie seitlich (4 px Zeilenluft + 10)
+            int cardH = details == null ? headH : headH - inset + (int)Math.Ceiling(details.Count * lineH) + Z(10);
             int cardW = inset + circle + Z(14) + (int)Math.Ceiling(textW) + Z(22);
             // Detailzeilen als Block mittig unter dem Kopf (Zeilen untereinander linksbündig)
             if (details != null) cardW = Math.Max(cardW, (int)Math.Ceiling(blockW) + 2 * Z(22));
@@ -5001,7 +5010,7 @@ namespace AVTrayController
                 }
 
                 // farbiges Feld mit weißem Symbol (bei Detailzeilen oben auf Höhe der Überschrift)
-                float textTop = ShadowSize + (headH - ts.Height) / 2f;
+                float textTop = ShadowSize + (headH - textBlockH) / 2f;
                 float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
                 // abgerundetes Quadrat wie überall in der App (Kacheln, Farbfelder) statt Kreis
@@ -5017,9 +5026,12 @@ namespace AVTrayController
                 float tx = circ.Right + Z(14);
                 using (var b = new SolidBrush(fore))
                     g.DrawString(text, font, b, new RectangleF(tx, textTop, (float)Math.Ceiling(ts.Width) + 1, (float)Math.Ceiling(ts.Height) + 1));
+                if (sub != null)
+                    using (var b = new SolidBrush(foreDim))
+                        g.DrawString(sub, detailFont, b, new RectangleF(tx, textTop + ts.Height + Z(1), (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
                 if (details != null)
                 {
-                    float ly = ShadowSize + headH - Z(10);
+                    float ly = ShadowSize + headH - inset;
                     float ds = Z(27), gs2 = Z(20);
                     foreach (var d in details)
                     {
@@ -7519,7 +7531,10 @@ namespace AVTrayController
         public Glyph Icon;
         public bool Active = true;
         public List<OverlayLine> Details;   // ausführliche Anzeige: einzelne Schritte (z. B. eines Sets)
-        public string DetailTitle;          // Überschrift bei ausführlicher Anzeige (sonst Text) – ohne die Einzelheiten zu wiederholen
+        public string Sub;                  // kurze Anzeige: gedämpfte zweite Zeile (z. B. was beim Set fehlt)
+        public int Missing;                 // Anzahl nicht angeschlossener Geräte (für "2 Geräte des Sets nicht angeschlossen")
+        // Text mit Zusatz in einer Zeile (für zusammengefasste Meldungen und verschachtelte Sets)
+        public string FullText { get { return Sub == null ? Text : Text + " – " + Sub; } }
         public Note(string text, Color color, bool warn) : this(text, color, warn, warn ? Glyph.Warning : Glyph.Check, true) { }
         public Note(string text, Color color, bool warn, Glyph icon, bool active)
         {
@@ -8208,7 +8223,7 @@ namespace AVTrayController
         Note UseDevice(EDataFlow flow, Command c)
         {
             if (!Audio.List(flow).Exists(d => d.Id == c.Arg))
-                return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true);
+                return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true) { Missing = 1 };
             Audio.SetDefault(c.Arg);
             return new Note(DeviceNote(flow, c.ArgName), Blue, false, FlowGlyph(flow), true);
         }
@@ -8244,7 +8259,7 @@ namespace AVTrayController
             Camera.SetPrivacy(true);
             var cams = Cameras.List();
             var target = cams.Find(x => x.Id == c.Arg);
-            if (target == null) { Camera.SetPrivacy(privacyBefore); return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true); }
+            if (target == null) { Camera.SetPrivacy(privacyBefore); return new Note(L.T("note.notConnected", ShortName(c.ArgName)), Orange, true) { Missing = 1 }; }
             var active = Cameras.ActiveSingle(cams);
             bool alreadyOnly = (active != null && active.Id == target.Id) || (cams.Count == 1 && target.Enabled);
             if (alreadyOnly || Cameras.ActivateOnly(target.Id, cams))
@@ -8270,12 +8285,20 @@ namespace AVTrayController
             var warnings = sub.FindAll(n => n.Warn);
             var note = warnings.Count == 0
                 ? new Note(L.T("note.set", p.Name), Blue, false, Glyph.Set, true)
-                // ein Hinweis: direkt in der Meldung; mehrere: nur "mit Hinweisen" (sonst wird die Zeile endlos lang –
-                // die Einzelheiten zeigt die ausführliche Anzeige)
-                : new Note(warnings.Count == 1 ? L.T("note.setWarn", p.Name, warnings[0].Text) : L.T("note.setWarnShort", p.Name), Orange, true);
+                : new Note(L.T("note.set", p.Name), Orange, true);
             note.Details = DetailLines(sub);
-            // ausführlich stehen die Hinweise schon in den Zeilen darunter – Überschrift kurz halten
-            if (warnings.Count > 0) note.DetailTitle = L.T("note.setWarnShort", p.Name);
+            if (warnings.Count > 0)
+            {
+                // Hinweis als zweite Zeile: ein Hinweis wörtlich, mehrere nur als Anzahl (sonst wird die Zeile endlos lang
+                // und Namen werden abgeschnitten – die Einzelheiten zeigt die ausführliche Anzeige)
+                int missing = 0;
+                bool allMissing = warnings.TrueForAll(n => n.Missing > 0);
+                foreach (var w in warnings) missing += w.Missing;
+                if (allMissing) note.Missing = missing;
+                note.Sub = warnings.Count == 1 ? warnings[0].FullText
+                    : allMissing ? L.T("note.setMissing", missing)
+                    : L.T("note.setWarnings", warnings.Count);
+            }
             return note;
         }
 
@@ -8336,7 +8359,7 @@ namespace AVTrayController
             if (notes.Count == 0 || !Settings.ShowOverlay) return;
             ApplyMessageColors(notes);
             bool detailed = Settings.OverlayDetails;
-            string text;
+            string text, sub = null;
             List<OverlayLine> details = null;
             Color color;
             Glyph icon;
@@ -8345,7 +8368,8 @@ namespace AVTrayController
             {
                 text = notes[0].Text; color = notes[0].Color; icon = notes[0].Icon; active = notes[0].Active;
                 if (detailed) details = notes[0].Details;
-                if (details != null && notes[0].DetailTitle != null) text = notes[0].DetailTitle;
+                // ausführlich stehen die Hinweise schon in den Zeilen darunter – dann ohne zweite Zeile
+                if (details == null || details.Count == 0) sub = notes[0].Sub;
             }
             else
             {
@@ -8357,7 +8381,7 @@ namespace AVTrayController
                 }
                 else
                 {
-                    var parts = notes.GetRange(0, Math.Min(3, notes.Count)).ConvertAll(n => n.Text);
+                    var parts = notes.GetRange(0, Math.Min(3, notes.Count)).ConvertAll(n => n.FullText);
                     text = string.Join(" · ", parts.ToArray()) + (notes.Count > 3 ? " · …" : "");
                 }
                 var warn = notes.Find(n => n.Warn);
@@ -8371,7 +8395,7 @@ namespace AVTrayController
                     active = notes.TrueForAll(n => n.Active);
                 }
             }
-            overlay.ShowMessage(text, details, color, icon, active);
+            overlay.ShowMessage(text, sub, details, color, icon, active);
         }
 
         // Beispielmeldung, wenn in den Einstellungen Position, Größe, Dauer oder Ausführlichkeit geändert wird
