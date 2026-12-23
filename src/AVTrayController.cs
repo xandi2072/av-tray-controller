@@ -4711,7 +4711,9 @@ namespace AVTrayController
         // Abstand der Schrift-Oberkante zur Oberkante des Symbolrasters (Grundlinie liegt tiefer als das Raster hoch ist)
         public static float TopOffset(float em) { return (WinAscent - EmUnits) / EmUnits * em; }
 
-        // Symbol als gefüllte Form (GDI+, geglättet) genau in das Quadrat r
+        // Symbol als gefüllte Form (GDI+, geglättet) in der Größe des Quadrats r, optisch mittig: nach seinen
+        // tatsächlichen Umrissen zentriert (die Glyphen sitzen nicht alle mittig im Raster – z. B. Lautsprecher mit
+        // Schallwellen; gemessen lagen Symbole in den Meldungskreisen bis 2,5 px neben der Mitte)
         public static bool Draw(Graphics g, string name, RectangleF r, Color c)
         {
             if (!Available) return false;
@@ -4720,7 +4722,16 @@ namespace AVTrayController
             using (var path = new GraphicsPath())
             using (var b = new SolidBrush(c))
             {
-                path.AddString(ch, Family, (int)FontStyle.Regular, r.Width, new PointF(r.X, r.Y - TopOffset(r.Width)), StringFormat.GenericTypographic);
+                path.AddString(ch, Family, (int)FontStyle.Regular, r.Width, new PointF(0, 0), StringFormat.GenericTypographic);
+                var bounds = path.GetBounds();
+                if (bounds.Width > 0 && bounds.Height > 0)
+                    using (var m = new Matrix())
+                    {
+                        // auf ganze Pixel verschieben – sonst werden die Linien zusätzlich weich
+                        m.Translate((float)Math.Round(r.X + r.Width / 2f - (bounds.X + bounds.Width / 2f)),
+                                    (float)Math.Round(r.Y + r.Height / 2f - (bounds.Y + bounds.Height / 2f)));
+                        path.Transform(m);
+                    }
                 var mode = g.SmoothingMode;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.FillPath(b, path);
