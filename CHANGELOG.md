@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0] – unveröffentlicht
+## [1.0.0] – 2026-12-23
 
 Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 
