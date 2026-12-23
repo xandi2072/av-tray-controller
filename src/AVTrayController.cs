@@ -4994,11 +4994,14 @@ namespace AVTrayController
                     using (var pen = new Pen(border, 1f)) g.DrawPath(pen, p);
                 }
 
-                // farbiger Kreis mit weißem Symbol (bei Detailzeilen oben auf Höhe der Überschrift)
+                // farbiges Feld mit weißem Symbol (bei Detailzeilen oben auf Höhe der Überschrift)
                 float textTop = ShadowSize + (headH - ts.Height) / 2f;
                 float circY = ShadowSize + (headH - circle) / 2f;
                 var circ = new RectangleF(ShadowSize + inset, circY, circle, circle);
-                using (var b = new SolidBrush(accent)) g.FillEllipse(b, circ);
+                // abgerundetes Quadrat wie überall in der App (Kacheln, Farbfelder) statt Kreis
+                using (var b = new SolidBrush(accent))
+                using (var p = RoundRect(circ, Z(8)))
+                    g.FillPath(b, p);
                 // Symbolgrößen so, dass Fluent-Varianten unskaliert passen (28 im großen, 20 im kleinen Kreis) – bei 100 %
                 // waren die auf 22 bzw. 11 px skalierten Symbole unscharf
                 float gs = 28 * u;
@@ -5018,9 +5021,11 @@ namespace AVTrayController
                         float cy = ly + (lineH - Z(8)) / 2f;
                         if (d.Icon != Glyph.None)
                         {
-                            // kleiner farbiger Kreis mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
+                            // kleines farbiges Feld mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
                             var dc = new RectangleF(lx, cy - ds / 2f, ds, ds);
-                            using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
+                            using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color))
+                            using (var p = RoundRect(dc, Z(5)))
+                                g.FillPath(b, p);
                             Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
                         float x0 = lx + Z(36);

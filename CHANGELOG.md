@@ -28,7 +28,7 @@ Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).
 - Globales Tastenkürzel (Standard Strg+Alt+M): Tastenkombination frei wählbar, Befehle frei belegbar, ganz abschaltbar; Hinweis, wenn die Kombination schon von einem anderen Programm belegt ist
 
 ### Statusmeldungen
-- Dezente Einblendung am Bildschirm, immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
+- Dezente Einblendung am Bildschirm (Symbole auf abgerundeten Farbfeldern wie im Panel), immer im Vordergrund (auch vor anderen „immer oben“-Fenstern), folgt Hell/Dunkel
 - Position (3×3 Felder: oben/Mitte/unten, links/Mitte/rechts), Größe (klein/mittel/groß), Anzeigedauer (0,5–10 s) und ausführliche Anzeige einstellbar – ausführlich steht jeder Schritt in einer eigenen Zeile mit farbigem Symbol (grün an, rot aus, blau Gerät/Wert), Gerätenamen gekürzt
 - Farben der Meldungen: Windows-Akzentfarbe, Farbe der Tray-Symbole (aus jeweils in Grau; Hinweise bleiben orange, „wird benutzt“ rot) oder Ampel (grün an, rot aus, blau Gerät/Wert)
 - Meldung festhalten: Maustaste auf der Meldung gedrückt halten – dabei lässt sie sich auch verschieben; Loslassen bzw. Klick schließt sie
