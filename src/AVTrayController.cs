@@ -4866,6 +4866,16 @@ namespace AVTrayController
             }
         }
 
+        // Symbolfarbe auf dem farbigen Kreis: weiß, bei hellen Akzent-/Symbolfarben dunkel (wie Windows Text auf
+        // hellen Akzentflächen dunkel setzt) – Ampel- und Hinweisfarben bleiben mit weißem Symbol
+        static Color GlyphOn(Color c)
+        {
+            if (TrayApp.IsFixedColor(c)) return Color.White;
+            Func<int, double> lin = v => { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); };
+            double l = 0.2126 * lin(c.R) + 0.7152 * lin(c.G) + 0.0722 * lin(c.B);
+            return l > 0.30 ? Color.FromArgb(20, 20, 20) : Color.White;
+        }
+
         public void ShowMessage(string text, Color accent, Glyph glyph, bool active)
         {
             ShowMessage(text, null, accent, glyph, active);
@@ -4947,7 +4957,7 @@ namespace AVTrayController
                 using (var b = new SolidBrush(accent)) g.FillEllipse(b, circ);
                 float gs = 22 * u;
                 Glyphs.Draw(g, glyph == Glyph.None ? Glyph.Check : glyph,
-                    new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), Color.White, active);
+                    new RectangleF(circ.X + (circle - gs) / 2, circ.Y + (circle - gs) / 2, gs, gs), GlyphOn(accent), active);
 
                 float tx = circ.Right + Z(14);
                 using (var b = new SolidBrush(fore))
@@ -4965,7 +4975,7 @@ namespace AVTrayController
                             // kleiner farbiger Kreis mit weißem Symbol – grün an, rot aus, blau Gerät/Wert, grau übersprungen
                             var dc = new RectangleF(lx, cy - ds / 2f, ds, ds);
                             using (var b = new SolidBrush(d.Dim ? Color.FromArgb(120, d.Color) : d.Color)) g.FillEllipse(b, dc);
-                            Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), Color.White, d.Active);
+                            Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
                         float x0 = lx + Z(26);
                         float ty = cy - lineHText(g, detailFont) / 2f;
@@ -7462,14 +7472,14 @@ namespace AVTrayController
         const string AppName = "AV Tray Controller";
         const string RunValue = "AVTrayController";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        static readonly Color Red = Color.FromArgb(207, 34, 46);
-        static readonly Color Green = Color.FromArgb(46, 160, 67);
-        static readonly Color Blue = Color.FromArgb(56, 132, 255);
-        static readonly Color Orange = Color.FromArgb(230, 140, 20);
+        public static readonly Color Red = Color.FromArgb(207, 34, 46);
+        public static readonly Color Green = Color.FromArgb(46, 160, 67);
+        public static readonly Color Blue = Color.FromArgb(56, 132, 255);
+        public static readonly Color Orange = Color.FromArgb(230, 140, 20);
         // "wird gerade benutzt": eigenes Rot (unsichtbar anders), damit es bei "Wie die Tray-Symbole" rot bleibt
-        static readonly Color LiveRed = Color.FromArgb(208, 34, 46);
+        public static readonly Color LiveRed = Color.FromArgb(208, 34, 46);
         // "aus" bei "Wie die Tray-Symbole" – bewusst nicht Color.Gray (das bedeutet "gedämpft": kein Gerät/übersprungen)
-        static readonly Color OffGray = Color.FromArgb(118, 118, 118);
+        public static readonly Color OffGray = Color.FromArgb(118, 118, 118);
 
         readonly Dictionary<string, NotifyIcon> icons = new Dictionary<string, NotifyIcon>();   // Reihenfolge: Mikro, Ton, Kamera
         bool liveMic, liveCam;          // roter Punkt (Live-Warnung an und gerade in Benutzung)
@@ -8229,9 +8239,14 @@ namespace AVTrayController
         // haben die Symbole keine Farbe – dann ebenfalls Akzentfarbe); zu helle Farben abdunkeln (weißes Symbol im Kreis)
         static Color MessageIconColor()
         {
-            Color c = Settings.OverlayColors == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentBase;
-            float lum = (0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B) / 255f;
-            return lum > 0.55f ? Palette.Mix(c, Color.Black, 1f - 0.55f / lum) : c;
+            // unverändert – bei hellen Farben wird stattdessen das Symbol dunkel (Overlay.GlyphOn), wie bei Windows
+            return Settings.OverlayColors == "icon" && TrayIcons.Colored ? TrayIcons.IconColor : Palette.AccentBase;
+        }
+
+        // feste Ampel-/Hinweisfarben: Symbol darauf bleibt weiß
+        public static bool IsFixedColor(Color c)
+        {
+            return c == Red || c == Green || c == Blue || c == Orange || c == LiveRed || c == OffGray || c == Color.Gray;
         }
 
         // Akzent- oder Symbolfarbe: an (grün) und Gerät/Wert (blau) in dieser Farbe, aus (rot) grau;
