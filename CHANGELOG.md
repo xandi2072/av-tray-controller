@@ -2,6 +2,7 @@
 
 ## [Unveröffentlicht]
 
+- Einstellungen: Button „… zurücksetzen“ für den offenen Reiter (links neben „Schließen“, wie beim Desktop-Werfer) – Allgemein: Darstellung und Tastenkürzel; Taskleiste: Symbole, Linksklick-Belegungen, Rechtsklick, Geräteauswahl, Symbolstil, Farbe, Live-Warnung; Meldungen: alle Meldungs-Optionen und Ton. Sprache, Autostart, Kamerasteuerung/Admin-Start und Sets bleiben
 - Einstellungen → Taskleiste: „Symbolstil“ und „Farbe“ stehen jetzt direkt unter den Symbolen (sie verändern genau diese), „Rechtsklick öffnet“ danach
 - Kompaktes Menü öffnet wie das Panel mit Abstand über der Taskleiste und zum Bildschirmrand (ragte bei 1.0.0 in die Taskleiste)
 

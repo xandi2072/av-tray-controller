@@ -738,6 +738,13 @@ namespace AVTrayController
             using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue(name, value);
         }
 
+        // gespeicherte Werte entfernen – danach gilt wieder die Voreinstellung
+        public static void Remove(string subKey, params string[] names)
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(subKey, true))
+                if (k != null) foreach (var n in names) k.DeleteValue(n, false);
+        }
+
         public static List<string> GetList(string name)
         {
             using (var k = Registry.CurrentUser.OpenSubKey(Key))
@@ -3261,6 +3268,10 @@ namespace AVTrayController
         readonly List<Control> camRow = new List<Control>();
         readonly List<Label> camLabels = new List<Label>();
         readonly ModernButton tabGeneral, tabIcons, tabMessages, tabSets;
+        // „… zurücksetzen“ für den offenen Reiter, links neben „Schließen“ (wie beim Desktop-Werfer); bei „Sets“ ausgeblendet
+        readonly ModernButton resetButton;
+        static readonly string[] ResetKeys = { "settings.reset.general", "settings.reset.icons", "settings.reset.messages" };
+        public int Page { get; private set; }
         Action refreshMessageColors;   // Auswahl "Farben" auf der Seite Meldungen hängt vom Symbolstil ab
         readonly Font bold;
 
@@ -3268,7 +3279,7 @@ namespace AVTrayController
         // toggleAdmin/adminEnabled: Admin-Autostart; onIconsChanged: Tray-Symbole oder deren Stil geändert;
         // previewOverlay: Beispiel-Statusmeldung nach Änderung der Meldungs-Optionen; runProfile: Set testen
         public SettingsForm(Action onLanguageChanged, Action onStyleChanged, Action toggleAdmin, Func<bool> adminEnabled, Action onIconsChanged,
-                            Action previewOverlay, Action<Profile> runProfile, Action onHotkeyChanged)
+                            Action previewOverlay, Action<Profile> runProfile, Action onHotkeyChanged, Action<int> resetPage)
         {
             Text = L.T("settings.title");
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -3650,6 +3661,13 @@ namespace AVTrayController
             var close = new ModernButton { Text = L.T("common.close"), Primary = true, Location = new Point(W - 16 - 98, pagesBottom + 8) };
             close.Click += (s, e) => Close();
             Controls.Add(close);
+            resetButton = new ModernButton { Location = new Point(0, pagesBottom + 8) };
+            int rw = 98;
+            foreach (var k in ResetKeys) rw = Math.Max(rw, Dpi.Logical(TextRenderer.MeasureText(L.T(k), Font).Width) + 32);
+            resetButton.Width = rw;
+            resetButton.Left = close.Left - 8 - rw;
+            resetButton.Click += (s, e) => { int pg = Page; BeginInvoke((Action)(() => resetPage(pg))); };   // Fenster wird neu aufgebaut: erst nach dem Klick
+            Controls.Add(resetButton);
             var aboutBtn = new ModernButton { Text = L.T("about.button"), Location = new Point(16, pagesBottom + 8) };
             aboutBtn.Width = Math.Max(98, Dpi.Logical(TextRenderer.MeasureText(aboutBtn.Text, Font).Width) + 32);
             aboutBtn.Click += (s, e) => { using (var f = new AboutForm()) f.ShowDialog(this); };
@@ -3779,6 +3797,9 @@ namespace AVTrayController
         public void ShowPage(int i)
         {
             // 0 Allgemein, 1 Taskleiste, 2 Meldungen, 3 Sets
+            Page = i;
+            resetButton.Visible = i < ResetKeys.Length;
+            if (i < ResetKeys.Length) resetButton.Text = L.T(ResetKeys[i]);
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
             pageMessages.Visible = i == 2;
@@ -8968,9 +8989,49 @@ namespace AVTrayController
 
         void ShowSettings()
         {
-            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay, RunProfileTop, () => ApplyHotkey(false));
+            if (settingsForm == null || settingsForm.IsDisposed) settingsForm = new SettingsForm(OnLanguageChanged, ApplyTrayStyle, ToggleAdminAutostart, () => adminTask, () => EnsureIcons(true), PreviewOverlay, RunProfileTop, () => ApplyHotkey(false), ResetSettingsPage);
             settingsForm.Show();
             settingsForm.Activate();
+        }
+
+        // Werte eines Reiters auf die Voreinstellung zurück (gespeicherte Werte entfernen), Einstellungen neu aufbauen.
+        // Bleiben: Sprache, Autostart, Kamerasteuerung und Admin-Start (braucht Admin-Rechte) sowie die Sets.
+        void ResetSettingsPage(int page)
+        {
+            switch (page)
+            {
+                case 0:
+                    Settings.Remove(Settings.Key, "ThemeMode", "HotkeyOn", "HotkeyKeys");
+                    Settings.Remove(Bindings.Key, Bindings.Hotkey);
+                    break;
+                case 1:
+                    Settings.Remove(Settings.Key, "TrayIcons", "TrayHintOff", "TrayStyle", "DeviceLists", "DeviceListsPanel", "DeviceListsMenu",
+                                    "IconLook", "IconAccentMark", "IconEffect", "IconColor", "IconColorCustom", "LiveWarning");
+                    var clicks = new List<string>();
+                    foreach (var k in TrayIcons.All) clicks.Add(TrayIcons.LeftClickTrigger(k));
+                    Settings.Remove(Bindings.Key, clicks.ToArray());
+                    break;
+                case 2:
+                    Settings.Remove(Settings.Key, "ShowOverlay", "OverlayPosition", "OverlaySize", "OverlayDuration", "OverlayDetails",
+                                    "OverlayColors", "OverlayEffect", "OverlayEffectScope", "LiveMessages", "VolumeSound");
+                    break;
+                default: return;
+            }
+            Palette.Refresh();
+            foreach (Form f in Application.OpenForms)
+            {
+                var mf = f as ModernForm;
+                if (mf != null) mf.ApplyTheme();
+            }
+            ApplyTrayStyle();
+            EnsureIcons(false);
+            ApplyHotkey(false);
+            Refresh();
+            var pos = settingsForm != null && !settingsForm.IsDisposed ? settingsForm.Location : Point.Empty;
+            if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
+            ShowSettings();
+            settingsForm.ShowPage(page);
+            if (pos != Point.Empty) settingsForm.Location = pos;
         }
 
         // Sets bearbeiten = Einstellungen, Reiter "Sets"
