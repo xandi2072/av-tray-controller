@@ -3,7 +3,7 @@
 ## [Unveröffentlicht]
 
 - Einstellungen → Taskleiste: „Symbolstil“ und „Farbe“ stehen jetzt direkt unter den Symbolen (sie verändern genau diese), „Rechtsklick öffnet“ danach
-- Kompaktes Menü öffnet immer über der Taskleiste (ragte bei 1.0.0 hinein)
+- Kompaktes Menü öffnet wie das Panel mit Abstand über der Taskleiste und zum Bildschirmrand (ragte bei 1.0.0 in die Taskleiste)
 
 ## [1.0.0] – 2026-12-23
 
