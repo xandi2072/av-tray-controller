@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unveröffentlicht]
+
+- Einstellungen → Taskleiste: „Symbolstil“ und „Farbe“ stehen jetzt direkt unter den Symbolen (sie verändern genau diese), „Rechtsklick öffnet“ danach
+- Kompaktes Menü öffnet immer über der Taskleiste (ragte bei 1.0.0 hinein)
+
 ## [1.0.0] – 2026-12-23
 
 Erste Version als **AV Tray Controller** (vorher „MicMute“ bzw. „AVC“).

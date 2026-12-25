@@ -3469,35 +3469,7 @@ namespace AVTrayController
 
             y += 16;
             Separator(p, y - 8);
-            // Rechtsklick öffnet: Panel oder Menü (Auswahlknöpfe); darunter die Geräteauswahl je Ansicht, beschriftet
-            // (nebeneinander in einer Tabelle war nicht zu verstehen, dass die Felder je Zeile etwas anderes bedeuten)
-            p.Controls.Add(Header(L.T("settings.style"), 16, y));
-            // je Ansicht eine Spalte: oben der Auswahlknopf, darunter ihre Geräteauswahl (Andis Entwurf)
-            var rbPanel = new ModernRadio { Text = L.T("settings.style.panel"), Location = new Point(16, y + 26), Width = Col, Checked = TrayStyle.Current != TrayStyle.Menu };
-            var rbMenu = new ModernRadio { Text = L.T("settings.style.menu"), Location = new Point(Col2, y + 26), Width = Col, Checked = TrayStyle.Current == TrayStyle.Menu };
-            p.Controls.Add(SubLabel(L.T("settings.devices.panel"), 16, y + 68));
-            p.Controls.Add(SubLabel(L.T("settings.devices.menu"), Col2, y + 68));
-            var devPanel = new ModernDropDown { Location = new Point(16, y + 90), Width = Col };
-            var devMenu = new ModernDropDown { Location = new Point(Col2, y + 90), Width = Col };
-            var devItems = new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") };
-            devPanel.SetItems(devItems, Settings.DeviceListsPanel ? 0 : 1);
-            devMenu.SetItems(devItems, Settings.DeviceListsMenu ? 0 : 1);
-            p.Controls.AddRange(new Control[] { rbPanel, rbMenu, devPanel, devMenu });
-            devPanel.SelectedIndexChanged += (s, e) => Settings.DeviceListsPanel = devPanel.SelectedIndex == 0;
-            devMenu.SelectedIndexChanged += (s, e) => Settings.DeviceListsMenu = devMenu.SelectedIndex == 0;
-            Action<string> setStyle = st =>
-            {
-                rbPanel.Checked = st == TrayStyle.Panel;
-                rbMenu.Checked = st == TrayStyle.Menu;
-                if (TrayStyle.Current == st) return;
-                TrayStyle.Current = st;
-                if (onStyleChanged != null) onStyleChanged();
-            };
-            rbPanel.CheckedChanged += (s, e) => { if (rbPanel.Checked) setStyle(TrayStyle.Panel); };
-            rbMenu.CheckedChanged += (s, e) => { if (rbMenu.Checked) setStyle(TrayStyle.Menu); };
-            y += 142;
-
-            Separator(p, y - 10);
+            // Symbolstil/Farbe direkt unter den Symbolen, weil sie genau diese verändern (Andi)
             p.Controls.Add(Header(L.T("settings.iconStyle"), 16, y));
             // Symbolstil: 0 = Windows (schlicht), 1 = farbig, 2 = farbig mit Glanz
             var iconStyle = new ModernDropDown { Location = new Point(16, y + 28), Width = Col };
@@ -3533,6 +3505,35 @@ namespace AVTrayController
                 iconsChanged();
             };
             y += 116;
+
+            Separator(p, y - 10);
+            // Rechtsklick öffnet: Panel oder Menü (Auswahlknöpfe); darunter die Geräteauswahl je Ansicht, beschriftet
+            // (nebeneinander in einer Tabelle war nicht zu verstehen, dass die Felder je Zeile etwas anderes bedeuten)
+            p.Controls.Add(Header(L.T("settings.style"), 16, y));
+            // je Ansicht eine Spalte: oben der Auswahlknopf, darunter ihre Geräteauswahl (Andis Entwurf)
+            var rbPanel = new ModernRadio { Text = L.T("settings.style.panel"), Location = new Point(16, y + 26), Width = Col, Checked = TrayStyle.Current != TrayStyle.Menu };
+            var rbMenu = new ModernRadio { Text = L.T("settings.style.menu"), Location = new Point(Col2, y + 26), Width = Col, Checked = TrayStyle.Current == TrayStyle.Menu };
+            p.Controls.Add(SubLabel(L.T("settings.devices.panel"), 16, y + 68));
+            p.Controls.Add(SubLabel(L.T("settings.devices.menu"), Col2, y + 68));
+            var devPanel = new ModernDropDown { Location = new Point(16, y + 90), Width = Col };
+            var devMenu = new ModernDropDown { Location = new Point(Col2, y + 90), Width = Col };
+            var devItems = new[] { L.T("settings.devices.list"), L.T("settings.devices.dropdown") };
+            devPanel.SetItems(devItems, Settings.DeviceListsPanel ? 0 : 1);
+            devMenu.SetItems(devItems, Settings.DeviceListsMenu ? 0 : 1);
+            p.Controls.AddRange(new Control[] { rbPanel, rbMenu, devPanel, devMenu });
+            devPanel.SelectedIndexChanged += (s, e) => Settings.DeviceListsPanel = devPanel.SelectedIndex == 0;
+            devMenu.SelectedIndexChanged += (s, e) => Settings.DeviceListsMenu = devMenu.SelectedIndex == 0;
+            Action<string> setStyle = st =>
+            {
+                rbPanel.Checked = st == TrayStyle.Panel;
+                rbMenu.Checked = st == TrayStyle.Menu;
+                if (TrayStyle.Current == st) return;
+                TrayStyle.Current = st;
+                if (onStyleChanged != null) onStyleChanged();
+            };
+            rbPanel.CheckedChanged += (s, e) => { if (rbPanel.Checked) setStyle(TrayStyle.Panel); };
+            rbMenu.CheckedChanged += (s, e) => { if (rbMenu.Checked) setStyle(TrayStyle.Menu); };
+            y += 142;
             Separator(p, y - 10);
             p.Controls.Add(Header(L.T("settings.live"), 16, y));
             var live = new ToggleSwitch { Text = L.T("settings.live.text"), Checked = TrayIcons.LiveWarning, Location = new Point(16, y + 30), Width = W - 32 };
