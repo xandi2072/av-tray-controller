@@ -3799,7 +3799,7 @@ namespace AVTrayController
             // 0 Allgemein, 1 Taskleiste, 2 Meldungen, 3 Sets
             Page = i;
             resetButton.Visible = i < ResetKeys.Length;
-            if (i < ResetKeys.Length) resetButton.Text = L.T(ResetKeys[i]);
+            if (i < ResetKeys.Length) { resetButton.Text = L.T(ResetKeys[i]); resetButton.Invalidate(); }   // ModernButton zeichnet Textwechsel nicht von selbst neu
             pageGeneral.Visible = i == 0;
             pageIcons.Visible = i == 1;
             pageMessages.Visible = i == 2;
