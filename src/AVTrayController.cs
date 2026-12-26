@@ -8995,14 +8995,17 @@ namespace AVTrayController
         }
 
         // Werte eines Reiters auf die Voreinstellung zurück (gespeicherte Werte entfernen), Einstellungen neu aufbauen.
-        // Bleiben: Sprache, Autostart, Kamerasteuerung und Admin-Start (braucht Admin-Rechte) sowie die Sets.
+        // Bleiben: Autostart, Kamerasteuerung und Admin-Start (braucht Admin-Rechte) sowie die Sets.
         void ResetSettingsPage(int page)
         {
             switch (page)
             {
                 case 0:
-                    Settings.Remove(Settings.Key, "ThemeMode", "HotkeyOn", "HotkeyKeys");
+                    Settings.Remove(Settings.Key, "Language", "ThemeMode", "HotkeyOn", "HotkeyKeys");
                     Settings.Remove(Bindings.Key, Bindings.Hotkey);
+                    L.Load(L.Setting);   // Sprache wie Windows
+                    if (quickPanel != null && !quickPanel.IsDisposed) quickPanel.Close();
+                    UpdateMenuTexts();
                     break;
                 case 1:
                     Settings.Remove(Settings.Key, "TrayIcons", "TrayHintOff", "TrayStyle", "DeviceLists", "DeviceListsPanel", "DeviceListsMenu",
