@@ -29,8 +29,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("AV Tray Controller")]
 [assembly: AssemblyDescription("Control microphones, sound and cameras from the Windows tray")]
 [assembly: AssemblyCopyright("Copyright © 2026 Andreas Stegmann – MIT-Lizenz")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace AVTrayController
 {

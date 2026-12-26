@@ -61,7 +61,7 @@ Open Source (MIT, © 2026 Andreas Stegmann), Installer per Inno Setup.
 ## Offen / Ideen
 - GitHub: https://github.com/xandi2072/av-tray-controller – Push von UGDEV über Deploy-Key (`~/.ssh/github_av_tray`,
   SSH-Alias `github-avtray`, Remote `origin`). Push auf `main` = Build (Artefakt), Tag `v*` = öffentliches Release
-- Release 1.0.0 am 23.12.2026 veröffentlicht (Tag `v1.0.0`, GitHub Actions baut EXE + Installer ins Release). Nächste Version: CHANGELOG-Abschnitt anlegen, `AssemblyVersion` anheben, Tag `vX.Y.Z` pushen – nur nach Andis Okay
+- Release 1.0.0 am 23.12.2026, 1.1.0 am 26.12.2026 veröffentlicht (Tag `v1.0.0`, GitHub Actions baut EXE + Installer ins Release). Nächste Version: CHANGELOG-Abschnitt anlegen, `AssemblyVersion` anheben, Tag `vX.Y.Z` pushen – nur nach Andis Okay
 - Kompaktes Menü ist noch das Windows-Menü (`ContextMenuStrip` mit eigenem Renderer) – eigenes gezeichnetes Menü wäre schöner
 - Installer und EXE sind nicht signiert (SmartScreen-Warnung)
 - Admin-Autostart: mit Admin-Rechten angelegte Aufgabe war ohne Admin-Rechte nicht per `schtasks /query` abfragbar → Aufgabe bekommt per `<SecurityDescriptor>` Lese- und Startrecht (FRFX, kein Schreibrecht!) für den Benutzer; Neustart per `schtasks /run`, sonst UAC; neue Instanz mit `--autostart` wartet bis 8 s auf den Mutex; Fallback TaskCache-Registry bzw. Merker `AdminTask`. Auf Andis Laptop bestätigt (23.12.2026)
