@@ -164,6 +164,7 @@ settings.overlay.pos.bl = Bottom left
 settings.overlay.pos.bc = Bottom center
 settings.overlay.pos.br = Bottom right
 settings.overlay.size = Size
+settings.overlay.size.xs = Very small
 settings.overlay.size.s = Small
 settings.overlay.size.m = Medium
 settings.overlay.size.l = Large

@@ -163,6 +163,7 @@ settings.overlay.pos.bl = Unten links
 settings.overlay.pos.bc = Unten Mitte
 settings.overlay.pos.br = Unten rechts
 settings.overlay.size = Größe
+settings.overlay.size.xs = Sehr klein
 settings.overlay.size.s = Klein
 settings.overlay.size.m = Mittel
 settings.overlay.size.l = Groß

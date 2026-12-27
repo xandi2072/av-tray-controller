@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unveröffentlicht]
+
+- Statusmeldungen: neue Größe „Sehr klein“ (wie beim W2D Tray Controller)
+
 ## [1.1.0] – 2026-12-26
 
 - Einstellungen: Button „… zurücksetzen“ für den offenen Reiter (links neben „Schließen“, wie beim Desktop-Werfer) – Allgemein: Sprache, Darstellung und Tastenkürzel; Taskleiste: Symbole, Linksklick-Belegungen, Rechtsklick, Geräteauswahl, Symbolstil, Farbe, Live-Warnung; Meldungen: alle Meldungs-Optionen und Ton. Autostart, Kamerasteuerung/Admin-Start und Sets bleiben

@@ -768,7 +768,7 @@ namespace AVTrayController
         // Statusmeldung: Position (t/b = oben/unten, l/c/r = links/Mitte/rechts), Größe (s/m/l),
         // ausführlich (bei Sets jeden Schritt zeigen), Anzeigedauer in ms (0,5–10 s in 0,5-s-Schritten)
         public static readonly string[] OverlayPositions = { "tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br" };   // 3×3, zeilenweise
-        public static readonly string[] OverlaySizes = { "s", "m", "l" };
+        public static readonly string[] OverlaySizes = { "xs", "s", "m", "l" };   // xs = sehr klein (wie W2D, Andi 27.12.2026)
 
         public static string OverlayPosition
         {
@@ -5107,7 +5107,7 @@ namespace AVTrayController
         public void ShowMessage(string text, string sub, List<OverlayLine> details, Color accent, Glyph glyph, bool active)
         {
             string sz = Settings.OverlaySize;
-            scale = sz == "l" ? 1.6f : sz == "m" ? 1.3f : 1f;
+            scale = sz == "l" ? 1.6f : sz == "m" ? 1.3f : sz == "xs" ? 0.8f : 1f;
             duration = Settings.OverlayDuration;
             if (details != null && details.Count == 0) details = null;
             if (details != null && details.Count > MaxDetailLines)
