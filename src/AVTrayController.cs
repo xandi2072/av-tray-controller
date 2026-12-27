@@ -5116,7 +5116,7 @@ namespace AVTrayController
                 details.Add(new OverlayLine { Text = "…", Dim = true });
             }
             bool dark = Theme.IsDark;
-            Color bg = dark ? Color.FromArgb(252, 38, 38, 38) : Color.FromArgb(252, 255, 255, 255);
+            Color bg = dark ? Color.FromArgb(38, 38, 38) : Color.FromArgb(255, 255, 255);   // deckend: nur so lässt sich die Schrift mit ClearType zeichnen
             Color border = dark ? Color.FromArgb(70, 255, 255, 255) : Color.FromArgb(30, 0, 0, 0);
             Color fore = dark ? Color.FromArgb(245, 245, 245) : Color.FromArgb(24, 24, 24);
             Color foreDim = dark ? Color.FromArgb(200, 200, 200) : Color.FromArgb(80, 80, 80);
@@ -5236,7 +5236,12 @@ namespace AVTrayController
                         new RectangleF(circ.X + (circle - tgs) / 2, circ.Y + (circle - tgs) / 2, tgs, tgs), GlyphOn(accent), active);
                 };
 
-                float tx = circ.Right + Z(14);
+                // Schrift wie im übrigen Windows mit ClearType (Kartenfläche und Balken sind deckend) und auf ganzen Pixeln –
+                // grau geglättet auf halben Pixeln wirkte sie vor allem bei "Sehr klein" unscharf (Andi 27.12.2026)
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                Func<float, float> px = v => (float)Math.Round(v);
+                float tx = px(circ.Right + Z(14));
+                textTop = px(textTop);
                 if (barHead)
                 {
                     // Balken in Feldfarbe und -höhe bis kurz vor den rechten Rand, Text linksbündig, senkrecht mittig
@@ -5245,13 +5250,13 @@ namespace AVTrayController
                     using (var p = RoundRect(bar, Z(8)))
                         g.FillPath(b, p);
                     var typo = StringFormat.GenericTypographic;
-                    float by = bar.Y + (bar.Height - font.GetHeight(g)) / 2f, bx = bar.X + barPad;
+                    float by = px(bar.Y + (bar.Height - font.GetHeight(g)) / 2f), bx = px(bar.X + barPad);
                     using (var b = new SolidBrush(GlyphOn(accent)))
                     {
                         if (barLabel != null)
                         {
                             g.DrawString(barLabel, font, b, bx, by, typo);
-                            g.DrawString(barValue, fontRegular, b, bx + barLabelW, by, typo);
+                            g.DrawString(barValue, fontRegular, b, px(bx + barLabelW), by, typo);
                         }
                         else g.DrawString(text, font, b, bx, by, typo);
                     }
@@ -5261,7 +5266,7 @@ namespace AVTrayController
                     g.DrawString(text, font, b, new RectangleF(tx, textTop, (float)Math.Ceiling(ts.Width) + 1, (float)Math.Ceiling(ts.Height) + 1));
                 if (sub != null)
                     using (var b = new SolidBrush(foreDim))
-                        g.DrawString(sub, detailFont, b, new RectangleF(tx, textTop + ts.Height + subGap, (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
+                        g.DrawString(sub, detailFont, b, new RectangleF(tx, px(textTop + ts.Height + subGap), (float)Math.Ceiling(ss.Width) + 1, (float)Math.Ceiling(ss.Height) + 1));
                 if (details != null)
                 {
                     float ly = ShadowSize + headH + Z(8);
@@ -5279,8 +5284,8 @@ namespace AVTrayController
                                 g.FillPath(b, p);
                             Glyphs.Draw(g, d.Icon, new RectangleF(dc.X + (ds - gs2) / 2, dc.Y + (ds - gs2) / 2, gs2, gs2), GlyphOn(d.Color), d.Active);
                         }
-                        float x0 = lx + Z(36);
-                        float ty = cy - lineHText(g, detailFont) / 2f;
+                        float x0 = px(lx + Z(36));
+                        float ty = px(cy - lineHText(g, detailFont) / 2f);
                         // "Bezeichnung: Wert" – Bezeichnung gedämpft, Wert hell; gedämpfte Zeilen ganz gedämpft
                         int colon = d.Text.IndexOf(": ");
                         if (d.Dim || colon < 0)
@@ -5290,7 +5295,7 @@ namespace AVTrayController
                             string label = d.Text.Substring(0, colon + 1), value = d.Text.Substring(colon + 2);
                             using (var b = new SolidBrush(foreDim)) g.DrawString(label, detailFont, b, x0, ty);
                             float lw = g.MeasureString(label + " ", detailFont, PointF.Empty, StringFormat.GenericTypographic).Width;
-                            using (var b = new SolidBrush(fore)) g.DrawString(value, detailFont, b, x0 + lw + Z(4), ty);
+                            using (var b = new SolidBrush(fore)) g.DrawString(value, detailFont, b, px(x0 + lw + Z(4)), ty);
                         }
                         ly += lineH;
                     }

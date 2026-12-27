@@ -3,6 +3,7 @@
 ## [Unveröffentlicht]
 
 - Statusmeldungen: neue Größe „Sehr klein“ (wie beim W2D Tray Controller)
+- Statusmeldungen: Schrift schärfer – mit ClearType wie im übrigen Windows und auf ganzen Pixeln (war grau geglättet, vor allem bei „Sehr klein“ unscharf)
 
 ## [1.1.0] – 2026-12-26
 
