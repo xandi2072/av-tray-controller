@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: AndreasStegmann.AVTrayController
-PackageVersion: 1.1.0
+PackageVersion: 1.2.0
 InstallerType: inno
 Scope: user
 InstallModes:
@@ -9,10 +9,10 @@ InstallModes:
 - silentWithProgress
 UpgradeBehavior: install
 ProductCode: '{8F3C2B71-4E5A-4C8E-9B1D-6A2F0C7E9D41}_is1'
-ReleaseDate: 2026-12-26
+ReleaseDate: 2026-12-28
 Installers:
 - Architecture: x86
-  InstallerUrl: https://github.com/xandi2072/av-tray-controller/releases/download/v1.1.0/AVTrayController-Setup-1.1.0.exe
-  InstallerSha256: 80041A4B094BC9AE80ABDEAC518D3695570E1494615537475232C561F3F94E24
+  InstallerUrl: https://github.com/xandi2072/av-tray-controller/releases/download/v1.2.0/AVTrayController-Setup-1.2.0.exe
+  InstallerSha256: 53FC4136B9A84985D2AFA256F0EBE5436EAD816ECC1CAF375B55BDB192D39A31
 ManifestType: installer
 ManifestVersion: 1.6.0
