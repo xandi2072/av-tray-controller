@@ -9,3 +9,6 @@ assets/*-alt.*
 tools/_fluent/
 _screenshots/
 Thumbs.db
+
+# Interne Roadmap fürs Cockpit (ugdev), nicht öffentlich
+docs/roadmap.md
