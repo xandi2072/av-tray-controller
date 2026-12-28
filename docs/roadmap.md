@@ -15,9 +15,10 @@ Erste öffentliche Versionen, Quelle: CHANGELOG.md.
 - [x] Release 1.0.0 auf GitHub mit EXE und Installer (GitHub Actions) ^av-7
 - [x] 1.1.0: „Zurücksetzen“ je Reiter in den Einstellungen, Symbolstil und Farbe direkt unter den Symbolen, kompaktes Menü mit Abstand zur Taskleiste ^av-8
 
-## Seit 1.1.0 – kommt mit dem nächsten größeren Update (Gewicht 1 · Phase 2 · Technik)
+## Version 1.2 (Gewicht 1 · Phase 1 · Technik)
 - [x] Statusmeldungen: Größe „Sehr klein“ wie beim W2D Tray Controller ^av-9
 - [x] Statusmeldungen: schärfere Schrift (ClearType, ganze Pixel) ^av-10
+- [x] Release 1.2.0 auf GitHub (28.12.2026), winget-Manifest auf 1.2.0 ^av-11
 
 ## Verbreitung (Gewicht 3 · Phase 2 · Marketing)
 Reihenfolge: Ohne Signatur zeigt Windows beim Installieren eine SmartScreen-Warnung; winget macht die Installation per Befehl möglich.
