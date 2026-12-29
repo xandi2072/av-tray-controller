@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.1] – 2026-12-29
+
+- Nach dem Anmelden (v. a. mit Admin-Start) fehlten manchmal alle Tray-Symbole, obwohl die App lief – sie prüft jetzt in den ersten 3 Minuten, ob Windows die Symbole angenommen hat, und meldet fehlende neu an
+
 ## [1.2.0] – 2026-12-28
 
 - Statusmeldungen: neue Größe „Sehr klein“ (wie beim W2D Tray Controller)
