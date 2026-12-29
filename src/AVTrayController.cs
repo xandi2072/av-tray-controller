@@ -8004,6 +8004,22 @@ namespace AVTrayController
             timer = new System.Windows.Forms.Timer { Interval = 1000 };
             timer.Tick += (s, e) => Refresh();
             timer.Start();
+
+            // Beim Anmelden (v. a. Admin-Start über die Aufgabenplanung) ist der Infobereich oft noch nicht bereit:
+            // Windows verwirft die Symbole dann still, die App lief ohne sichtbares Symbol weiter (Andi 29.12.2026).
+            // Daher in der ersten Zeit nachsehen und fehlende Symbole neu anmelden.
+            if (Program.StartedAtLogon)
+            {
+                int checks = 0;
+                var iconCheck = new System.Windows.Forms.Timer { Interval = 5000 };
+                iconCheck.Tick += (s, e) =>
+                {
+                    if (++checks >= 36) { iconCheck.Stop(); iconCheck.Dispose(); }   // 3 Minuten lang alle 5 s
+                    foreach (var ni in icons.Values)
+                        if (!TrayPresence.IsShown(ni)) { ni.Visible = false; ni.Visible = true; }
+                };
+                iconCheck.Start();
+            }
         }
 
         static string Esc(string text) { return text.Replace("&", "&&"); }
@@ -9099,8 +9115,37 @@ namespace AVTrayController
         }
     }
 
+    // Ist ein NotifyIcon wirklich im Infobereich angemeldet? (Shell_NotifyIconGetRect schlägt fehl, wenn Windows es nicht kennt)
+    static class TrayPresence
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct NOTIFYICONIDENTIFIER { public uint cbSize; public IntPtr hWnd; public uint uID; public Guid guidItem; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref NOTIFYICONIDENTIFIER id, out RECT rect);
+
+        static readonly FieldInfo WindowField = typeof(NotifyIcon).GetField("window", BindingFlags.NonPublic | BindingFlags.Instance);
+        static readonly FieldInfo IdField = typeof(NotifyIcon).GetField("id", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        public static bool IsShown(NotifyIcon ni)
+        {
+            try
+            {
+                if (WindowField == null || IdField == null) return true;   // unbekannter Aufbau: nichts anfassen
+                var w = WindowField.GetValue(ni) as NativeWindow;
+                if (w == null || w.Handle == IntPtr.Zero) return true;
+                var id = new NOTIFYICONIDENTIFIER { hWnd = w.Handle, uID = (uint)(int)IdField.GetValue(ni) };
+                id.cbSize = (uint)Marshal.SizeOf(typeof(NOTIFYICONIDENTIFIER));
+                RECT r;
+                return Shell_NotifyIconGetRect(ref id, out r) == 0;
+            }
+            catch (Exception) { return true; }
+        }
+    }
+
     static class Program
     {
+        public static bool StartedAtLogon;
         // Kennzeichen für Starts aus Autostart bzw. Aufgabenplanung
         public const string AutostartArg = "--autostart";
 
@@ -9151,6 +9196,7 @@ namespace AVTrayController
                     return;
                 }
                 bool autostart = Array.IndexOf(Environment.GetCommandLineArgs(), AutostartArg) >= 0;
+                StartedAtLogon = autostart;
                 // Start von Hand bei eingerichtetem Admin-Start: über die Aufgabe mit Admin-Rechten neu starten.
                 // Die Aufgabe übergibt --autostart, daher keine Schleife; die neue Instanz wartet, bis diese beendet ist.
                 if (!autostart && AdminAutostart.RelaunchViaTask()) return;
